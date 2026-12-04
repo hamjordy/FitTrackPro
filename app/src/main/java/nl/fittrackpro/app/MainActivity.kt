@@ -222,6 +222,8 @@ private fun ActivityScreen(modifier: Modifier = Modifier) {
     var currentSpeedKmh by remember { mutableFloatStateOf(0f) }
     var lastLocation by remember { mutableStateOf<Location?>(null) }
     var status by remember { mutableStateOf("Klaar om te starten") }
+    var routePoints by remember { mutableStateOf(mutableListOf<Location>()) }
+    var historyVersion by remember { mutableIntStateOf(0) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -251,6 +253,7 @@ private fun ActivityScreen(modifier: Modifier = Modifier) {
                             currentSpeedKmh = (location.speed * 3.6f).coerceAtLeast(0f)
                         }
                     }
+                    if (location.accuracy <= 35f) routePoints.add(location)
                     lastLocation = location
                     status = if (location.accuracy <= 35f) "GPS actief · nauwkeurigheid ±${location.accuracy.toInt()} m" else "GPS-signaal wordt verbeterd…"
                 }
@@ -277,14 +280,20 @@ private fun ActivityScreen(modifier: Modifier = Modifier) {
         val historyPrefs = context.getSharedPreferences("fittrack_activity", Context.MODE_PRIVATE)
         val raw = historyPrefs.getString("activity_history", "[]") ?: "[]"
         val history = try { JSONArray(raw) } catch (_: Exception) { JSONArray() }
+        val points = JSONArray()
+        routePoints.forEach { point ->
+            points.put(org.json.JSONObject().put("latitude", point.latitude).put("longitude", point.longitude).put("accuracy", point.accuracy.toDouble()))
+        }
         val entry = org.json.JSONObject()
             .put("date", System.currentTimeMillis())
             .put("type", activityType)
             .put("distanceMeters", distanceMeters.toDouble())
             .put("durationSeconds", elapsedSeconds)
+            .put("routePoints", points)
         history.put(entry)
         while (history.length() > 50) history.remove(0)
         historyPrefs.edit().putString("activity_history", history.toString()).apply()
+        historyVersion += 1
     }
 
     val minutes = elapsedSeconds / 60
@@ -347,7 +356,7 @@ private fun ActivityScreen(modifier: Modifier = Modifier) {
                         Button(
                             onClick = {
                                 if (hasLocationPermission) {
-                                    distanceMeters = 0f; elapsedSeconds = 0; currentSpeedKmh = 0f; lastLocation = null
+                                    distanceMeters = 0f; elapsedSeconds = 0; currentSpeedKmh = 0f; lastLocation = null; routePoints = mutableListOf()
                                     isPaused = false; isTracking = true; status = "GPS wordt gestart…"
                                 } else {
                                     permissionLauncher.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION))
@@ -385,7 +394,7 @@ private fun ActivityScreen(modifier: Modifier = Modifier) {
         }
         item {
             Text("OPGESLAGEN ACTIVITEITEN", color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-            val history = remember {
+            val history = remember(historyVersion) {
                 val raw = context.getSharedPreferences("fittrack_activity", Context.MODE_PRIVATE).getString("activity_history", "[]") ?: "[]"
                 try { JSONArray(raw) } catch (_: Exception) { JSONArray() }
             }
