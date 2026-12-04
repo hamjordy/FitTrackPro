@@ -13,6 +13,7 @@ import androidx.core.content.ContextCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -25,6 +26,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import org.json.JSONArray
 import java.text.SimpleDateFormat
@@ -253,7 +256,7 @@ private fun ActivityScreen(modifier: Modifier = Modifier) {
                             currentSpeedKmh = (location.speed * 3.6f).coerceAtLeast(0f)
                         }
                     }
-                    if (location.accuracy <= 35f) routePoints.add(location)
+                    if (location.accuracy <= 35f) routePoints = (routePoints + location).toMutableList()
                     lastLocation = location
                     status = if (location.accuracy <= 35f) "GPS actief · nauwkeurigheid ±${location.accuracy.toInt()} m" else "GPS-signaal wordt verbeterd…"
                 }
