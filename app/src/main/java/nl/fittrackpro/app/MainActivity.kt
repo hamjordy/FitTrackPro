@@ -2,6 +2,14 @@ package nl.fittrackpro.app
 
 import android.os.Bundle
 import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Looper
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -73,7 +81,7 @@ private fun FitTrackApp() {
         when (selected) {
             0 -> HomeScreen(Modifier.padding(padding))
             1 -> TrainingScreen(Modifier.padding(padding))
-            2 -> PlaceholderScreen("Activiteit", "Registreer straks je wandelingen, runs en fietstochten.", Icons.Default.DirectionsRun, Modifier.padding(padding))
+            2 -> ActivityScreen(Modifier.padding(padding))
             3 -> ProgressScreen(Modifier.padding(padding))
             else -> PlaceholderScreen("Mijn profiel", "Jouw sportdoelen en persoonlijke instellingen.", Icons.Default.Person, Modifier.padding(padding))
         }
@@ -195,6 +203,212 @@ private fun PlaceholderScreen(title: String, description: String, icon: ImageVec
     }
 }
 
+
+
+@Composable
+private fun ActivityScreen(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    var activityType by remember { mutableStateOf("Wandelen") }
+    var isTracking by remember { mutableStateOf(false) }
+    var isPaused by remember { mutableStateOf(false) }
+    var hasLocationPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    var distanceMeters by remember { mutableFloatStateOf(0f) }
+    var elapsedSeconds by remember { mutableIntStateOf(0) }
+    var currentSpeedKmh by remember { mutableFloatStateOf(0f) }
+    var lastLocation by remember { mutableStateOf<Location?>(null) }
+    var status by remember { mutableStateOf("Klaar om te starten") }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        hasLocationPermission = grants[android.Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            grants[android.Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (!hasLocationPermission) status = "Locatietoestemming is nodig voor GPS-registratie."
+    }
+
+    LaunchedEffect(isTracking, isPaused) {
+        while (isTracking && !isPaused) {
+            kotlinx.coroutines.delay(1000)
+            elapsedSeconds += 1
+        }
+    }
+
+    DisposableEffect(isTracking, isPaused, hasLocationPermission) {
+        if (isTracking && !isPaused && hasLocationPermission) {
+            val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+            val listener = object : LocationListener {
+                override fun onLocationChanged(location: Location) {
+                    val previous = lastLocation
+                    if (previous != null) {
+                        val segment = previous.distanceTo(location)
+                        if (segment in 1f..100f && location.accuracy <= 35f) {
+                            distanceMeters += segment
+                            currentSpeedKmh = (location.speed * 3.6f).coerceAtLeast(0f)
+                        }
+                    }
+                    lastLocation = location
+                    status = if (location.accuracy <= 35f) "GPS actief · nauwkeurigheid ±${location.accuracy.toInt()} m" else "GPS-signaal wordt verbeterd…"
+                }
+            }
+            try {
+                if (manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                    manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000L, 2f, listener, Looper.getMainLooper())
+                    status = "GPS zoekt satellieten…"
+                } else {
+                    status = "Schakel GPS/locatie in op je telefoon."
+                }
+            } catch (_: SecurityException) {
+                status = "Geen toestemming voor locatie."
+            } catch (_: Exception) {
+                status = "GPS is momenteel niet beschikbaar."
+            }
+            onDispose { manager.removeUpdates(listener) }
+        } else {
+            onDispose { }
+        }
+    }
+
+    fun saveActivity() {
+        val historyPrefs = context.getSharedPreferences("fittrack_activity", Context.MODE_PRIVATE)
+        val raw = historyPrefs.getString("activity_history", "[]") ?: "[]"
+        val history = try { JSONArray(raw) } catch (_: Exception) { JSONArray() }
+        val entry = org.json.JSONObject()
+            .put("date", System.currentTimeMillis())
+            .put("type", activityType)
+            .put("distanceMeters", distanceMeters.toDouble())
+            .put("durationSeconds", elapsedSeconds)
+        history.put(entry)
+        while (history.length() > 50) history.remove(0)
+        historyPrefs.edit().putString("activity_history", history.toString()).apply()
+    }
+
+    val minutes = elapsedSeconds / 60
+    val seconds = elapsedSeconds % 60
+    val distanceKm = distanceMeters / 1000f
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        item {
+            Text("BUITENACTIVITEITEN", color = FitLime, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+            Text("Activiteit", color = FitText, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            Text("Registreer je route met GPS terwijl deze pagina geopend is.", color = FitMuted, fontSize = 13.sp)
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = FitSurface), shape = RoundedCornerShape(22.dp)) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text("KIES JE ACTIVITEIT", color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Wandelen", "Hardlopen", "Fietsen").forEach { type ->
+                            FilterChip(
+                                selected = activityType == type,
+                                onClick = { if (!isTracking) activityType = type },
+                                label = { Text(type, fontSize = 12.sp) },
+                                enabled = !isTracking,
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = FitLime,
+                                    selectedLabelColor = FitBackground
+                                )
+                            )
+                        }
+                    }
+                    HorizontalDivider(color = FitSurfaceAlt)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column {
+                            Text("AFSTAND", color = FitMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text(String.format(Locale.getDefault(), "%.2f", distanceKm), color = FitText, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+                            Text("kilometer", color = FitMuted, fontSize = 11.sp)
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text("DUUR", color = FitMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text(String.format(Locale.getDefault(), "%02d:%02d", minutes, seconds), color = FitText, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+                            Text("uu:mm:ss".let { if (minutes >= 60) "uur : min" else "min : sec" }, color = FitMuted, fontSize = 11.sp)
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column {
+                            Text("HUIDIGE SNELHEID", color = FitMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text(String.format(Locale.getDefault(), "%.1f km/u", currentSpeedKmh), color = FitCyan, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text("GEMIDDELDE", color = FitMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            val average = if (elapsedSeconds > 0) distanceKm / (elapsedSeconds / 3600f) else 0f
+                            Text(String.format(Locale.getDefault(), "%.1f km/u", average), color = FitCyan, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Text(status, color = FitMuted, fontSize = 11.sp)
+                    if (!isTracking) {
+                        Button(
+                            onClick = {
+                                if (hasLocationPermission) {
+                                    distanceMeters = 0f; elapsedSeconds = 0; currentSpeedKmh = 0f; lastLocation = null
+                                    isPaused = false; isTracking = true; status = "GPS wordt gestart…"
+                                } else {
+                                    permissionLauncher.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION))
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = FitLime, contentColor = FitBackground)
+                        ) { Icon(Icons.Default.PlayArrow, contentDescription = null); Spacer(Modifier.width(6.dp)); Text("Start activiteit", fontWeight = FontWeight.Bold) }
+                    } else {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedButton(
+                                onClick = { isPaused = !isPaused; lastLocation = null; status = if (isPaused) "Activiteit gepauzeerd" else "GPS hervat…" },
+                                modifier = Modifier.weight(1f)
+                            ) { Icon(if (isPaused) Icons.Default.PlayArrow else Icons.Default.Pause, contentDescription = null); Text(if (isPaused) "Hervat" else "Pauze") }
+                            Button(
+                                onClick = { saveActivity(); isTracking = false; isPaused = false; lastLocation = null; status = "Activiteit opgeslagen" },
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(containerColor = FitLime, contentColor = FitBackground)
+                            ) { Icon(Icons.Default.Stop, contentDescription = null); Text("Stop & bewaar") }
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = FitSurface), shape = RoundedCornerShape(18.dp)) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.MyLocation, tint = FitCyan, contentDescription = null)
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Text("GPS-registratie", color = FitText, fontWeight = FontWeight.SemiBold)
+                        Text("Locatie wordt alleen gebruikt tijdens een actieve activiteit. Houd deze pagina open tijdens het registreren.", color = FitMuted, fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+        item {
+            Text("OPGESLAGEN ACTIVITEITEN", color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+            val history = remember {
+                val raw = context.getSharedPreferences("fittrack_activity", Context.MODE_PRIVATE).getString("activity_history", "[]") ?: "[]"
+                try { JSONArray(raw) } catch (_: Exception) { JSONArray() }
+            }
+            if (history.length() == 0) {
+                Text("Je eerste route verschijnt hier nadat je een activiteit opslaat.", color = FitMuted, fontSize = 12.sp)
+            } else {
+                (0 until history.length()).toList().reversed().take(5).forEach { index ->
+                    val entry = history.getJSONObject(index)
+                    Card(colors = CardDefaults.cardColors(containerColor = FitSurface), shape = RoundedCornerShape(14.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Route, tint = FitLime, contentDescription = null)
+                            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                                Text(entry.optString("type"), color = FitText, fontWeight = FontWeight.SemiBold)
+                                Text(SimpleDateFormat("dd MMM · HH:mm", Locale.getDefault()).format(Date(entry.optLong("date"))), color = FitMuted, fontSize = 11.sp)
+                            }
+                            Text(String.format(Locale.getDefault(), "%.2f km", entry.optDouble("distanceMeters") / 1000.0), color = FitLime, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 private data class ProgressWorkout(val date: Long, val exerciseCount: Int, val completedSets: Int)
 private data class ProgressRecord(val exercise: String, val maxWeight: Int)
