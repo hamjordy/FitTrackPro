@@ -44,12 +44,14 @@ private data class WorkoutHistory(
     val exerciseCount: Int,
     val completedSets: Int
 )
+private data class PersonalRecord(val exercise: String, val maxWeight: Int, val updatedAt: Long)
 
 private object WorkoutStorage {
     private const val PREFS = "fittrack_workouts"
     private const val EXERCISES = "current_exercises"
     private const val ACTIVE = "workout_active"
     private const val HISTORY = "workout_history"
+    private const val RECORDS = "personal_records"
 
     fun loadExercises(context: Context): List<WorkoutExercise> {
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(EXERCISES, null)
@@ -110,6 +112,35 @@ private object WorkoutStorage {
         }
     }
 
+    fun loadRecords(context: Context): List<PersonalRecord> {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(RECORDS, "[]") ?: "[]"
+        return try {
+            val array = JSONArray(raw)
+            (0 until array.length()).map { index ->
+                val item = array.getJSONObject(index)
+                PersonalRecord(item.getString("exercise"), item.getInt("maxWeight"), item.getLong("updatedAt"))
+            }.sortedByDescending { it.maxWeight }
+        } catch (_: Exception) { emptyList() }
+    }
+
+    fun saveRecord(context: Context, exercise: String, weight: Int) {
+        if (weight <= 0) return
+        val records = loadRecords(context).associateBy { it.exercise }.toMutableMap()
+        val previous = records[exercise]
+        if (previous == null || weight > previous.maxWeight) {
+            records[exercise] = PersonalRecord(exercise, weight, System.currentTimeMillis())
+            val array = JSONArray()
+            records.values.forEach {
+                array.put(JSONObject().apply {
+                    put("exercise", it.exercise)
+                    put("maxWeight", it.maxWeight)
+                    put("updatedAt", it.updatedAt)
+                })
+            }
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(RECORDS, array.toString()).apply()
+        }
+    }
+
     fun addHistory(context: Context, entry: WorkoutHistory) {
         val history = loadHistory(context).toMutableList()
         history.add(0, entry)
@@ -140,6 +171,7 @@ fun TrainingScreen(modifier: Modifier = Modifier) {
     var nextId by remember { mutableIntStateOf((WorkoutStorage.loadExercises(context).maxOfOrNull { it.id } ?: 0) + 1) }
     var exercises by remember { mutableStateOf(WorkoutStorage.loadExercises(context)) }
     var history by remember { mutableStateOf(WorkoutStorage.loadHistory(context)) }
+    var records by remember { mutableStateOf(WorkoutStorage.loadRecords(context)) }
     var restSeconds by remember { mutableIntStateOf(90) }
     var restActive by remember { mutableStateOf(false) }
 
@@ -256,7 +288,10 @@ fun TrainingScreen(modifier: Modifier = Modifier) {
                         restActive = true
                     },
                     onAddWeight = {
-                        exercises = exercises.map { if (it.id == exercise.id) it.copy(weight = it.weight + 2) else it }
+                        val updatedWeight = exercise.weight + 2
+                        WorkoutStorage.saveRecord(context, exercise.name, updatedWeight)
+                        records = WorkoutStorage.loadRecords(context)
+                        exercises = exercises.map { if (it.id == exercise.id) it.copy(weight = updatedWeight) else it }
                     },
                     onRemoveWeight = {
                         exercises = exercises.map { if (it.id == exercise.id) it.copy(weight = (it.weight - 2).coerceAtLeast(0)) else it }
@@ -276,6 +311,15 @@ fun TrainingScreen(modifier: Modifier = Modifier) {
                     HistoryCard(entry)
                 }
             }
+            item {
+                Spacer(Modifier.height(4.dp))
+                Text("PERSOONLIJKE RECORDS", color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            }
+            if (records.isEmpty()) {
+                item { Text("Je records verschijnen zodra je gewichten registreert.", color = FitMuted, fontSize = 12.sp) }
+            } else {
+                items(records, key = { it.exercise }) { record -> RecordCard(record) }
+            }
         }
     }
 
@@ -288,6 +332,20 @@ fun TrainingScreen(modifier: Modifier = Modifier) {
                 showAdd = false
             }
         )
+    }
+}
+
+@Composable
+private fun RecordCard(record: PersonalRecord) {
+    Card(colors = CardDefaults.cardColors(containerColor = FitSurface), shape = RoundedCornerShape(15.dp)) {
+        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = FitLime)
+            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                Text(record.exercise, color = FitText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text("Hoogste geregistreerde gewicht", color = FitMuted, fontSize = 11.sp)
+            }
+            Text("${record.maxWeight} kg", color = FitLime, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+        }
     }
 }
 
