@@ -287,10 +287,17 @@ private fun ActivityScreen(modifier: Modifier = Modifier) {
         routePoints.forEach { point ->
             points.put(org.json.JSONObject().put("latitude", point.latitude).put("longitude", point.longitude).put("accuracy", point.accuracy.toDouble()))
         }
+        val servicePrefs = context.getSharedPreferences("fittrack_activity_service", Context.MODE_PRIVATE)
+        val backgroundPoints = try { JSONArray(servicePrefs.getString("background_route_points", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+        for (index in 0 until backgroundPoints.length()) {
+            val point = backgroundPoints.optJSONObject(index) ?: continue
+            points.put(point)
+        }
+        val finalDistanceMeters = maxOf(distanceMeters, servicePrefs.getFloat("background_distance_meters", 0f))
         val entry = org.json.JSONObject()
             .put("date", System.currentTimeMillis())
             .put("type", activityType)
-            .put("distanceMeters", distanceMeters.toDouble())
+            .put("distanceMeters", finalDistanceMeters.toDouble())
             .put("durationSeconds", elapsedSeconds)
             .put("routePoints", points)
         history.put(entry)
