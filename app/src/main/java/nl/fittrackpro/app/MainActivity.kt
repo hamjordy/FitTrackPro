@@ -64,7 +64,7 @@ private fun FitTrackApp() {
     ) { padding ->
         when (selected) {
             0 -> HomeScreen(Modifier.padding(padding))
-            1 -> PlaceholderScreen("Training", "Bouw aan je volgende persoonlijke record.", Icons.Default.FitnessCenter, Modifier.padding(padding))
+            1 -> TrainingScreen(Modifier.padding(padding))
             2 -> PlaceholderScreen("Activiteit", "Registreer straks je wandelingen, runs en fietstochten.", Icons.Default.DirectionsRun, Modifier.padding(padding))
             3 -> PlaceholderScreen("Voortgang", "Ontdek je ontwikkeling met heldere statistieken.", Icons.Default.Insights, Modifier.padding(padding))
             else -> PlaceholderScreen("Mijn profiel", "Jouw sportdoelen en persoonlijke instellingen.", Icons.Default.Person, Modifier.padding(padding))
