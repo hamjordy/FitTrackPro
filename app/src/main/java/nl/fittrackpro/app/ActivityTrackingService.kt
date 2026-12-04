@@ -143,7 +143,7 @@ class ActivityTrackingService : Service() {
                 serviceActionPendingIntent(if (paused) ACTION_RESUME else ACTION_PAUSE, if (paused) 2 else 1)
             )
             .addAction(
-                android.R.drawable.ic_media_stop,
+                android.R.drawable.ic_menu_close_clear_cancel,
                 "Stoppen",
                 serviceActionPendingIntent(ACTION_STOP, 3)
             )
