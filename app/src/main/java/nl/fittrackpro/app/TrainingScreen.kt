@@ -1,5 +1,6 @@
 package nl.fittrackpro.app
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -16,10 +17,17 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import nl.fittrackpro.app.ui.theme.*
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private data class WorkoutExercise(
     val id: Int,
@@ -31,26 +39,138 @@ private data class WorkoutExercise(
     val completedSets: Int = 0
 )
 
+private data class WorkoutHistory(
+    val date: Long,
+    val exerciseCount: Int,
+    val completedSets: Int
+)
+
+private object WorkoutStorage {
+    private const val PREFS = "fittrack_workouts"
+    private const val EXERCISES = "current_exercises"
+    private const val ACTIVE = "workout_active"
+    private const val HISTORY = "workout_history"
+
+    fun loadExercises(context: Context): List<WorkoutExercise> {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(EXERCISES, null)
+            ?: return defaultExercises()
+        return try {
+            val array = JSONArray(raw)
+            (0 until array.length()).map { index ->
+                val item = array.getJSONObject(index)
+                WorkoutExercise(
+                    id = item.getInt("id"),
+                    name = item.getString("name"),
+                    target = item.getString("target"),
+                    sets = item.optInt("sets", 3),
+                    reps = item.optInt("reps", 10),
+                    weight = item.optInt("weight", 0),
+                    completedSets = item.optInt("completedSets", 0)
+                )
+            }
+        } catch (_: Exception) {
+            defaultExercises()
+        }
+    }
+
+    fun saveExercises(context: Context, exercises: List<WorkoutExercise>) {
+        val array = JSONArray()
+        exercises.forEach { exercise ->
+            array.put(JSONObject().apply {
+                put("id", exercise.id)
+                put("name", exercise.name)
+                put("target", exercise.target)
+                put("sets", exercise.sets)
+                put("reps", exercise.reps)
+                put("weight", exercise.weight)
+                put("completedSets", exercise.completedSets)
+            })
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(EXERCISES, array.toString()).apply()
+    }
+
+    fun loadActive(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(ACTIVE, false)
+
+    fun saveActive(context: Context, active: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(ACTIVE, active).apply()
+    }
+
+    fun loadHistory(context: Context): List<WorkoutHistory> {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(HISTORY, "[]") ?: "[]"
+        return try {
+            val array = JSONArray(raw)
+            (0 until array.length()).map { index ->
+                val item = array.getJSONObject(index)
+                WorkoutHistory(item.getLong("date"), item.getInt("exerciseCount"), item.getInt("completedSets"))
+            }.sortedByDescending { it.date }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun addHistory(context: Context, entry: WorkoutHistory) {
+        val history = loadHistory(context).toMutableList()
+        history.add(0, entry)
+        val array = JSONArray()
+        history.take(30).forEach {
+            array.put(JSONObject().apply {
+                put("date", it.date)
+                put("exerciseCount", it.exerciseCount)
+                put("completedSets", it.completedSets)
+            })
+        }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(HISTORY, array.toString()).apply()
+    }
+
+    private fun defaultExercises() = listOf(
+        WorkoutExercise(1, "Squat", "Benen · Compound"),
+        WorkoutExercise(2, "Bench press", "Borst · Compound"),
+        WorkoutExercise(3, "Lat pulldown", "Rug · Machine")
+    )
+}
+
 @Composable
 fun TrainingScreen(modifier: Modifier = Modifier) {
-    var active by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    var active by remember { mutableStateOf(WorkoutStorage.loadActive(context)) }
     var showAdd by remember { mutableStateOf(false) }
-    var nextId by remember { mutableIntStateOf(4) }
-    var exercises by remember {
-        mutableStateOf(
-            listOf(
-                WorkoutExercise(1, "Squat", "Benen · Compound"),
-                WorkoutExercise(2, "Bench press", "Borst · Compound"),
-                WorkoutExercise(3, "Lat pulldown", "Rug · Machine")
-            )
-        )
+    var nextId by remember { mutableIntStateOf((WorkoutStorage.loadExercises(context).maxOfOrNull { it.id } ?: 0) + 1) }
+    var exercises by remember { mutableStateOf(WorkoutStorage.loadExercises(context)) }
+    var history by remember { mutableStateOf(WorkoutStorage.loadHistory(context)) }
+    var restSeconds by remember { mutableIntStateOf(90) }
+    var restActive by remember { mutableStateOf(false) }
+
+    LaunchedEffect(exercises) { WorkoutStorage.saveExercises(context, exercises) }
+    LaunchedEffect(active) { WorkoutStorage.saveActive(context, active) }
+    LaunchedEffect(restActive, restSeconds) {
+        if (restActive && restSeconds > 0) {
+            delay(1_000)
+            restSeconds -= 1
+        } else if (restSeconds == 0) {
+            restActive = false
+        }
+    }
+
+    fun completeWorkout() {
+        val completed = exercises.sumOf { it.completedSets }
+        if (completed > 0) {
+            WorkoutStorage.addHistory(context, WorkoutHistory(System.currentTimeMillis(), exercises.size, completed))
+            history = WorkoutStorage.loadHistory(context)
+        }
+        exercises = exercises.map { it.copy(completedSets = 0) }
+        active = false
+        restActive = false
+        restSeconds = 90
     }
 
     Column(modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(24.dp))
         Text("TRAINING", color = FitLime, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
         Text("Jouw workout", color = FitText, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-        Text("Stel je training samen en registreer je sets.", color = FitMuted, fontSize = 13.sp)
+        Text("Je training wordt automatisch op dit toestel bewaard.", color = FitMuted, fontSize = 13.sp)
         Spacer(Modifier.height(18.dp))
 
         Card(colors = CardDefaults.cardColors(containerColor = FitSurface), shape = RoundedCornerShape(22.dp)) {
@@ -74,12 +194,43 @@ fun TrainingScreen(modifier: Modifier = Modifier) {
                     colors = ButtonDefaults.buttonColors(containerColor = if (active) FitSurfaceAlt else FitLime, contentColor = if (active) FitText else FitBackground),
                     shape = RoundedCornerShape(15.dp)
                 ) {
-                    Text(if (active) "Workout pauzeren" else "Start workout", fontWeight = FontWeight.Bold)
+                    Text(if (active) "Workout pauzeren" else "Workout hervatten / starten", fontWeight = FontWeight.Bold)
+                }
+                if (active) {
+                    OutlinedButton(onClick = { completeWorkout() }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Training afronden en opslaan", color = FitCyan)
+                    }
                 }
             }
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(14.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = FitSurface), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Timer, contentDescription = null, tint = FitCyan)
+                    Text(" RUSTTIMER", color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                    Spacer(Modifier.weight(1f))
+                    Text(String.format(Locale.getDefault(), "%02d:%02d", restSeconds / 60, restSeconds % 60), color = FitLime, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                }
+                LinearProgressIndicator(
+                    progress = { restSeconds / 90f },
+                    modifier = Modifier.fillMaxWidth().height(5.dp),
+                    color = FitCyan,
+                    trackColor = FitSurfaceAlt
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(onClick = { restSeconds = 90; restActive = false }) { Text("90 sec", color = FitText) }
+                    OutlinedButton(onClick = { restSeconds += 15 }) { Text("+15 sec", color = FitText) }
+                    Button(
+                        onClick = { if (restActive) restActive = false else restActive = true },
+                        colors = ButtonDefaults.buttonColors(containerColor = FitLime, contentColor = FitBackground)
+                    ) { Text(if (restActive) "Pauze" else "Start", fontWeight = FontWeight.Bold) }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("OEFENINGEN", color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, modifier = Modifier.weight(1f))
             TextButton(onClick = { showAdd = true }) {
@@ -101,6 +252,8 @@ fun TrainingScreen(modifier: Modifier = Modifier) {
                         exercises = exercises.map {
                             if (it.id == exercise.id) it.copy(completedSets = (it.completedSets + 1).coerceAtMost(it.sets)) else it
                         }
+                        restSeconds = 90
+                        restActive = true
                     },
                     onAddWeight = {
                         exercises = exercises.map { if (it.id == exercise.id) it.copy(weight = it.weight + 2) else it }
@@ -111,14 +264,16 @@ fun TrainingScreen(modifier: Modifier = Modifier) {
                 )
             }
             if (exercises.isEmpty()) {
-                item {
-                    Text("Voeg je eerste oefening toe om je workout op te bouwen.", color = FitMuted, modifier = Modifier.padding(vertical = 24.dp))
-                }
+                item { Text("Voeg je eerste oefening toe om je workout op te bouwen.", color = FitMuted, modifier = Modifier.padding(vertical = 24.dp)) }
             }
             item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Timer, contentDescription = null, tint = FitCyan, modifier = Modifier.size(18.dp))
-                    Text(" Rusttimer en automatische opslag volgen in de volgende ontwikkelstap.", color = FitMuted, fontSize = 11.sp, modifier = Modifier.padding(start = 7.dp))
+                Text("TRAININGSGESCHIEDENIS", color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            }
+            if (history.isEmpty()) {
+                item { Text("Je afgeronde trainingen verschijnen hier.", color = FitMuted, fontSize = 12.sp) }
+            } else {
+                items(history.take(5), key = { it.date }) { entry ->
+                    HistoryCard(entry)
                 }
             }
         }
@@ -133,6 +288,22 @@ fun TrainingScreen(modifier: Modifier = Modifier) {
                 showAdd = false
             }
         )
+    }
+}
+
+@Composable
+private fun HistoryCard(entry: WorkoutHistory) {
+    val date = remember(entry.date) {
+        SimpleDateFormat("dd MMM yyyy · HH:mm", Locale.getDefault()).format(Date(entry.date))
+    }
+    Card(colors = CardDefaults.cardColors(containerColor = FitSurface), shape = RoundedCornerShape(15.dp)) {
+        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.CheckCircle, contentDescription = null, tint = FitLime)
+            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                Text(date, color = FitText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text("${entry.exerciseCount} oefeningen · ${entry.completedSets} sets afgerond", color = FitMuted, fontSize = 11.sp)
+            }
+        }
     }
 }
 
