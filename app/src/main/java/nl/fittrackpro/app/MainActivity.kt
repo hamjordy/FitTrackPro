@@ -361,6 +361,9 @@ private fun ActivityScreen(modifier: Modifier = Modifier) {
                                 if (hasLocationPermission) {
                                     distanceMeters = 0f; elapsedSeconds = 0; currentSpeedKmh = 0f; lastLocation = null; routePoints = mutableListOf()
                                     isPaused = false; isTracking = true; status = "GPS wordt gestart…"
+                                    val serviceIntent = android.content.Intent(context, ActivityTrackingService::class.java)
+                                        .putExtra(ActivityTrackingService.EXTRA_TYPE, activityType)
+                                    ContextCompat.startForegroundService(context, serviceIntent)
                                 } else {
                                     permissionLauncher.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION))
                                 }
@@ -371,11 +374,24 @@ private fun ActivityScreen(modifier: Modifier = Modifier) {
                     } else {
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             OutlinedButton(
-                                onClick = { isPaused = !isPaused; lastLocation = null; status = if (isPaused) "Activiteit gepauzeerd" else "GPS hervat…" },
+                                onClick = {
+                                    isPaused = !isPaused
+                                    lastLocation = null
+                                    val action = if (isPaused) ActivityTrackingService.ACTION_PAUSE else ActivityTrackingService.ACTION_RESUME
+                                    context.startService(android.content.Intent(context, ActivityTrackingService::class.java).setAction(action))
+                                    status = if (isPaused) "Activiteit gepauzeerd" else "GPS hervat…"
+                                },
                                 modifier = Modifier.weight(1f)
                             ) { Icon(if (isPaused) Icons.Default.PlayArrow else Icons.Default.Pause, contentDescription = null); Text(if (isPaused) "Hervat" else "Pauze") }
                             Button(
-                                onClick = { saveActivity(); isTracking = false; isPaused = false; lastLocation = null; status = "Activiteit opgeslagen" },
+                                onClick = {
+                                    saveActivity()
+                                    context.startService(android.content.Intent(context, ActivityTrackingService::class.java).setAction(ActivityTrackingService.ACTION_STOP))
+                                    isTracking = false
+                                    isPaused = false
+                                    lastLocation = null
+                                    status = "Activiteit opgeslagen"
+                                },
                                 modifier = Modifier.weight(1f),
                                 colors = ButtonDefaults.buttonColors(containerColor = FitLime, contentColor = FitBackground)
                             ) { Icon(Icons.Default.Stop, contentDescription = null); Text("Stop & bewaar") }
