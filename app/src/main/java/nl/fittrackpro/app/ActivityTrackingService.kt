@@ -13,6 +13,8 @@ import android.os.Build
 import android.os.IBinder
 import android.os.Looper
 import androidx.core.app.NotificationCompat
+import org.json.JSONArray
+import org.json.JSONObject
 
 class ActivityTrackingService : Service() {
     private lateinit var locationManager: LocationManager
@@ -47,6 +49,13 @@ class ActivityTrackingService : Service() {
             }
             else -> {
                 val type = intent?.getStringExtra(EXTRA_TYPE) ?: "Activiteit"
+                distanceMeters = 0f
+                lastLocation = null
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putFloat("background_distance_meters", 0f)
+                    .putString("background_route_points", "[]")
+                    .putBoolean("background_tracking_finished", false)
+                    .apply()
                 val notification = buildNotification("GPS-registratie actief · $type")
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
@@ -70,8 +79,19 @@ class ActivityTrackingService : Service() {
                     if (segment in 1f..100f && location.accuracy <= 35f) distanceMeters += segment
                 }
                 if (location.accuracy <= 35f) lastLocation = location
-                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+                val route = try { JSONArray(prefs.getString("background_route_points", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+                if (location.accuracy <= 35f) {
+                    route.put(JSONObject()
+                        .put("latitude", location.latitude)
+                        .put("longitude", location.longitude)
+                        .put("accuracy", location.accuracy.toDouble())
+                        .put("time", location.time))
+                }
+                while (route.length() > 5000) route.remove(0)
+                prefs.edit()
                     .putFloat("background_distance_meters", distanceMeters)
+                    .putString("background_route_points", route.toString())
                     .putLong("background_last_fix", location.time)
                     .putFloat("background_latitude", location.latitude.toFloat())
                     .putFloat("background_longitude", location.longitude.toFloat())
