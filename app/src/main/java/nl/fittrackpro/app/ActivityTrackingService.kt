@@ -3,6 +3,7 @@ package nl.fittrackpro.app
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -136,7 +137,27 @@ class ActivityTrackingService : Service() {
             .setContentText(message)
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .addAction(
+                android.R.drawable.ic_media_pause,
+                if (paused) "Hervatten" else "Pauzeren",
+                serviceActionPendingIntent(if (paused) ACTION_RESUME else ACTION_PAUSE, if (paused) 2 else 1)
+            )
+            .addAction(
+                android.R.drawable.ic_media_stop,
+                "Stoppen",
+                serviceActionPendingIntent(ACTION_STOP, 3)
+            )
             .build()
+
+    private fun serviceActionPendingIntent(action: String, requestCode: Int): PendingIntent {
+        val intent = Intent(this, ActivityTrackingService::class.java).setAction(action)
+        return PendingIntent.getService(
+            this,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
 
     private fun updateNotification(message: String) {
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(message))
