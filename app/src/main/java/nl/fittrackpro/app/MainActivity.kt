@@ -243,39 +243,32 @@ private fun ActivityScreen(modifier: Modifier = Modifier) {
         }
     }
 
-    DisposableEffect(isTracking, isPaused, hasLocationPermission) {
-        if (isTracking && !isPaused && hasLocationPermission) {
-            val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-            val listener = object : LocationListener {
-                override fun onLocationChanged(location: Location) {
-                    val previous = lastLocation
-                    if (previous != null) {
-                        val segment = previous.distanceTo(location)
-                        if (segment in 1f..100f && location.accuracy <= 35f) {
-                            distanceMeters += segment
-                            currentSpeedKmh = (location.speed * 3.6f).coerceAtLeast(0f)
-                        }
-                    }
-                    if (location.accuracy <= 35f) routePoints = (routePoints + location).toMutableList()
-                    lastLocation = location
-                    status = if (location.accuracy <= 35f) "GPS actief · nauwkeurigheid ±${location.accuracy.toInt()} m" else "GPS-signaal wordt verbeterd…"
+    LaunchedEffect(isTracking, isPaused) {
+        while (isTracking) {
+            if (!isPaused) {
+                val servicePrefs = context.getSharedPreferences("fittrack_activity_service", Context.MODE_PRIVATE)
+                distanceMeters = servicePrefs.getFloat("background_distance_meters", distanceMeters)
+                currentSpeedKmh = servicePrefs.getFloat("background_speed_kmh", 0f)
+                val rawRoute = servicePrefs.getString("background_route_points", "[]") ?: "[]"
+                val route = try { JSONArray(rawRoute) } catch (_: Exception) { JSONArray() }
+                val restoredPoints = mutableListOf<Location>()
+                for (index in 0 until route.length()) {
+                    val point = route.optJSONObject(index) ?: continue
+                    restoredPoints.add(Location(LocationManager.GPS_PROVIDER).apply {
+                        latitude = point.optDouble("latitude")
+                        longitude = point.optDouble("longitude")
+                        accuracy = point.optDouble("accuracy", 100.0).toFloat()
+                        time = point.optLong("time")
+                    })
                 }
-            }
-            try {
-                if (manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                    manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000L, 2f, listener, Looper.getMainLooper())
-                    status = "GPS zoekt satellieten…"
+                routePoints = restoredPoints
+                status = if (restoredPoints.isNotEmpty()) {
+                    "GPS actief · ${restoredPoints.size} routepunten"
                 } else {
-                    status = "Schakel GPS/locatie in op je telefoon."
+                    "GPS zoekt satellieten…"
                 }
-            } catch (_: SecurityException) {
-                status = "Geen toestemming voor locatie."
-            } catch (_: Exception) {
-                status = "GPS is momenteel niet beschikbaar."
             }
-            onDispose { manager.removeUpdates(listener) }
-        } else {
-            onDispose { }
+            kotlinx.coroutines.delay(1000)
         }
     }
 
@@ -283,17 +276,9 @@ private fun ActivityScreen(modifier: Modifier = Modifier) {
         val historyPrefs = context.getSharedPreferences("fittrack_activity", Context.MODE_PRIVATE)
         val raw = historyPrefs.getString("activity_history", "[]") ?: "[]"
         val history = try { JSONArray(raw) } catch (_: Exception) { JSONArray() }
-        val points = JSONArray()
-        routePoints.forEach { point ->
-            points.put(org.json.JSONObject().put("latitude", point.latitude).put("longitude", point.longitude).put("accuracy", point.accuracy.toDouble()))
-        }
         val servicePrefs = context.getSharedPreferences("fittrack_activity_service", Context.MODE_PRIVATE)
-        val backgroundPoints = try { JSONArray(servicePrefs.getString("background_route_points", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
-        for (index in 0 until backgroundPoints.length()) {
-            val point = backgroundPoints.optJSONObject(index) ?: continue
-            points.put(point)
-        }
-        val finalDistanceMeters = maxOf(distanceMeters, servicePrefs.getFloat("background_distance_meters", 0f))
+        val points = try { JSONArray(servicePrefs.getString("background_route_points", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+        val finalDistanceMeters = servicePrefs.getFloat("background_distance_meters", distanceMeters)
         val entry = org.json.JSONObject()
             .put("date", System.currentTimeMillis())
             .put("type", activityType)
