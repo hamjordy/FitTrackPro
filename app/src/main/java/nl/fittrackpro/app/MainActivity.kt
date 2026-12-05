@@ -83,7 +83,7 @@ private fun FitTrackApp() {
         }
     ) { padding ->
         when (selected) {
-            0 -> HomeScreen(Modifier.padding(padding))
+            0 -> HomeScreen(Modifier.padding(padding)) { selected = 2 }
             1 -> TrainingScreen(Modifier.padding(padding))
             2 -> ActivityScreen(Modifier.padding(padding))
             3 -> ProgressScreen(Modifier.padding(padding))
@@ -93,7 +93,48 @@ private fun FitTrackApp() {
 }
 
 @Composable
-private fun HomeScreen(modifier: Modifier = Modifier) {
+private fun HomeScreen(modifier: Modifier = Modifier, onStartActivity: () -> Unit = {}) {
+    val context = LocalContext.current
+    val activityStats = remember {
+        val raw = context.getSharedPreferences("fittrack_activity", Context.MODE_PRIVATE)
+            .getString("activity_history", "[]") ?: "[]"
+        val array = try { JSONArray(raw) } catch (_: Exception) { JSONArray() }
+        val calendar = Calendar.getInstance()
+        calendar.set(Calendar.DAY_OF_WEEK, calendar.firstDayOfWeek)
+        calendar.set(Calendar.HOUR_OF_DAY, 0)
+        calendar.set(Calendar.MINUTE, 0)
+        calendar.set(Calendar.SECOND, 0)
+        calendar.set(Calendar.MILLISECOND, 0)
+        val weekStart = calendar.timeInMillis
+        var distanceMeters = 0.0
+        var durationSeconds = 0
+        var count = 0
+        for (index in 0 until array.length()) {
+            val item = array.optJSONObject(index) ?: continue
+            if (item.optLong("date") >= weekStart) {
+                count++
+                distanceMeters += item.optDouble("distanceMeters", 0.0)
+                durationSeconds += item.optInt("durationSeconds", 0).coerceAtLeast(0)
+            }
+        }
+        Triple(count, distanceMeters, durationSeconds)
+    }
+    val workoutCount = remember {
+        val raw = context.getSharedPreferences("fittrack_workouts", Context.MODE_PRIVATE)
+            .getString("workout_history", "[]") ?: "[]"
+        val array = try { JSONArray(raw) } catch (_: Exception) { JSONArray() }
+        val calendar = Calendar.getInstance()
+        calendar.set(Calendar.DAY_OF_WEEK, calendar.firstDayOfWeek)
+        calendar.set(Calendar.HOUR_OF_DAY, 0)
+        calendar.set(Calendar.MINUTE, 0)
+        calendar.set(Calendar.SECOND, 0)
+        calendar.set(Calendar.MILLISECOND, 0)
+        (0 until array.length()).count { index ->
+            (array.optJSONObject(index)?.optLong("date") ?: 0L) >= calendar.timeInMillis
+        }
+    }
+    val weeklyMinutes = activityStats.third / 60
+    val weeklyProgress = (weeklyMinutes / 150f).coerceIn(0f, 1f)
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 24.dp),
@@ -126,24 +167,24 @@ private fun HomeScreen(modifier: Modifier = Modifier) {
                         Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = FitLime, modifier = Modifier.size(30.dp))
                     }
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Text("0", color = FitLime, fontSize = 42.sp, fontWeight = FontWeight.Bold)
+                        Text(weeklyMinutes.toString(), color = FitLime, fontSize = 42.sp, fontWeight = FontWeight.Bold)
                         Text(" / 150 min", color = FitMuted, fontSize = 14.sp, modifier = Modifier.padding(start = 7.dp, bottom = 8.dp))
                     }
                     LinearProgressIndicator(
-                        progress = { 0f },
+                        progress = { weeklyProgress },
                         modifier = Modifier.fillMaxWidth().height(8.dp),
                         color = FitLime,
                         trackColor = FitSurfaceAlt
                     )
-                    Text("Je voortgang verschijnt hier zodra je activiteiten registreert.", color = FitMuted, fontSize = 12.sp)
+                    Text(if (weeklyMinutes >= 150) "Weekdoel behaald! Goed bezig." else "Je hebt nog ${150 - weeklyMinutes} minuten nodig voor je weekdoel.", color = FitMuted, fontSize = 12.sp)
                 }
             }
         }
         item {
             Text("JOUW OVERZICHT", color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                MetricCard("Trainingen", "0", "deze week", Icons.Default.FitnessCenter, Modifier.weight(1f))
-                MetricCard("Afstand", "0,0", "kilometer", Icons.Default.Route, Modifier.weight(1f))
+                MetricCard("Trainingen", (activityStats.first + workoutCount).toString(), "deze week", Icons.Default.FitnessCenter, Modifier.weight(1f))
+                MetricCard("Afstand", String.format(Locale.getDefault(), "%.1f", activityStats.second / 1000.0), "kilometer deze week", Icons.Default.Route, Modifier.weight(1f))
             }
         }
         item {
@@ -151,7 +192,7 @@ private fun HomeScreen(modifier: Modifier = Modifier) {
             Card(
                 colors = CardDefaults.cardColors(containerColor = FitSurface),
                 shape = RoundedCornerShape(20.dp),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onStartActivity)
             ) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(46.dp).background(FitSurfaceAlt, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
@@ -163,12 +204,6 @@ private fun HomeScreen(modifier: Modifier = Modifier) {
                     }
                     Icon(Icons.Default.ChevronRight, contentDescription = null, tint = FitMuted)
                 }
-            }
-        }
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Info, contentDescription = null, tint = FitCyan, modifier = Modifier.size(18.dp))
-                Text(" Eerste versie in ontwikkeling — jouw gegevens worden nog niet geregistreerd.", color = FitMuted, fontSize = 11.sp, modifier = Modifier.padding(start = 7.dp))
             }
         }
     }
