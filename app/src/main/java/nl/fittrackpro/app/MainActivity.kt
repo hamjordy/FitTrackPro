@@ -13,6 +13,7 @@ import androidx.core.content.ContextCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -228,6 +229,7 @@ private fun ActivityScreen(modifier: Modifier = Modifier) {
     var status by remember { mutableStateOf("Klaar om te starten") }
     var routePoints by remember { mutableStateOf(mutableListOf<Location>()) }
     var historyVersion by remember { mutableIntStateOf(0) }
+    var selectedActivity by remember { mutableStateOf<org.json.JSONObject?>(null) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -424,7 +426,7 @@ private fun ActivityScreen(modifier: Modifier = Modifier) {
                     val distanceKm = entry.optDouble("distanceMeters") / 1000.0
                     val durationSeconds = entry.optInt("durationSeconds").coerceAtLeast(0)
                     val averageSpeed = if (durationSeconds > 0) distanceKm / (durationSeconds / 3600.0) else 0.0
-                    Card(colors = CardDefaults.cardColors(containerColor = FitSurface), shape = RoundedCornerShape(14.dp)) {
+                    Card(colors = CardDefaults.cardColors(containerColor = FitSurface), shape = RoundedCornerShape(14.dp), modifier = Modifier.clickable { selectedActivity = entry }) {
                         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Route, tint = FitLime, contentDescription = null)
                             Column(Modifier.weight(1f).padding(start = 10.dp)) {
@@ -441,6 +443,31 @@ private fun ActivityScreen(modifier: Modifier = Modifier) {
                 }
             }
         }
+    }
+
+    selectedActivity?.let { entry ->
+        val points = entry.optJSONArray("routePoints") ?: JSONArray()
+        val distanceKmDetail = entry.optDouble("distanceMeters") / 1000.0
+        val durationDetail = entry.optInt("durationSeconds").coerceAtLeast(0)
+        val averageDetail = if (durationDetail > 0) distanceKmDetail / (durationDetail / 3600.0) else 0.0
+        AlertDialog(
+            onDismissRequest = { selectedActivity = null },
+            containerColor = FitSurface,
+            title = { Text(entry.optString("type") + " · activiteit", color = FitText) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(SimpleDateFormat("EEEE dd MMMM yyyy · HH:mm", Locale.getDefault()).format(Date(entry.optLong("date"))), color = FitMuted, fontSize = 12.sp)
+                    Text(String.format(Locale.getDefault(), "Afstand: %.2f km", distanceKmDetail), color = FitLime, fontWeight = FontWeight.Bold)
+                    Text(String.format(Locale.getDefault(), "Duur: %02d:%02d", durationDetail / 60, durationDetail % 60), color = FitText)
+                    Text(String.format(Locale.getDefault(), "Gemiddelde snelheid: %.1f km/u", averageDetail), color = FitCyan)
+                    Text("Opgeslagen GPS-routepunten: " + points.length(), color = FitMuted, fontSize = 12.sp)
+                    Text(if (points.length() >= 2) "De routegegevens zijn bewaard; een kaartweergave volgt hierna." else "Geen GPS-routepunten beschikbaar voor deze activiteit.", color = FitMuted, fontSize = 11.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { selectedActivity = null }) { Text("Sluiten", color = FitLime) }
+            }
+        )
     }
 }
 
