@@ -87,7 +87,7 @@ private fun FitTrackApp() {
             1 -> TrainingScreen(Modifier.padding(padding))
             2 -> ActivityScreen(Modifier.padding(padding))
             3 -> ProgressScreen(Modifier.padding(padding))
-            else -> PlaceholderScreen("Mijn profiel", "Jouw sportdoelen en persoonlijke instellingen.", Icons.Default.Person, Modifier.padding(padding))
+            else -> ProfileScreen(Modifier.padding(padding))
         }
     }
 }
@@ -217,6 +217,115 @@ private fun MetricCard(title: String, value: String, unit: String, icon: ImageVe
             Text(value, color = FitText, fontSize = 28.sp, fontWeight = FontWeight.Bold)
             Text(title, color = FitText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
             Text(unit, color = FitMuted, fontSize = 11.sp)
+        }
+    }
+}
+
+@Composable
+private fun ProfileScreen(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("fittrack_profile", Context.MODE_PRIVATE) }
+    var name by remember { mutableStateOf(prefs.getString("profile_name", "") ?: "") }
+    var weeklyGoal by remember { mutableFloatStateOf(prefs.getInt("weekly_goal_minutes", 150).toFloat()) }
+    var saved by remember { mutableStateOf(false) }
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        item {
+            Text("JOUW ACCOUNT", color = FitLime, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+            Text("Mijn profiel", color = FitText, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            Text("Stel je persoonlijke gegevens en sportdoelen in.", color = FitMuted, fontSize = 13.sp)
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = FitSurface), shape = RoundedCornerShape(20.dp)) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(48.dp).background(FitSurfaceAlt, CircleShape), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.Person, contentDescription = null, tint = FitLime, modifier = Modifier.size(26.dp))
+                        }
+                        Column(Modifier.padding(start = 12.dp)) {
+                            Text(if (name.isBlank()) "Jouw profiel" else name, color = FitText, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                            Text("Persoonlijke gegevens", color = FitMuted, fontSize = 11.sp)
+                        }
+                    }
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it; saved = false },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Naam (optioneel)") },
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = FitText,
+                            unfocusedTextColor = FitText,
+                            focusedBorderColor = FitLime,
+                            unfocusedBorderColor = FitMuted,
+                            focusedLabelColor = FitLime,
+                            unfocusedLabelColor = FitMuted,
+                            cursorColor = FitLime
+                        )
+                    )
+                }
+            }
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = FitSurface), shape = RoundedCornerShape(20.dp)) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("WEKELIJKS BEWEEGDOEL", color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(weeklyGoal.toInt().toString(), color = FitLime, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+                        Text(" minuten per week", color = FitMuted, fontSize = 12.sp, modifier = Modifier.padding(start = 7.dp, bottom = 6.dp))
+                    }
+                    Slider(
+                        value = weeklyGoal,
+                        onValueChange = { weeklyGoal = it; saved = false },
+                        valueRange = 30f..600f,
+                        steps = 18,
+                        colors = SliderDefaults.colors(
+                            thumbColor = FitLime,
+                            activeTrackColor = FitLime,
+                            inactiveTrackColor = FitSurfaceAlt
+                        )
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("30 min", color = FitMuted, fontSize = 10.sp)
+                        Text("600 min", color = FitMuted, fontSize = 10.sp)
+                    }
+                }
+            }
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = FitSurface), shape = RoundedCornerShape(20.dp)) {
+                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.Top) {
+                    Icon(Icons.Default.Lock, tint = FitCyan, contentDescription = null)
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Text("Privacy & gegevens", color = FitText, fontWeight = FontWeight.SemiBold)
+                        Text("Je profielinstellingen worden lokaal op dit apparaat opgeslagen. Voor de kernfuncties is geen account nodig.", color = FitMuted, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+        item {
+            Button(
+                onClick = {
+                    prefs.edit()
+                        .putString("profile_name", name.trim())
+                        .putInt("weekly_goal_minutes", weeklyGoal.toInt())
+                        .apply()
+                    saved = true
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = FitLime, contentColor = FitBackground)
+            ) {
+                Icon(Icons.Default.Save, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Profiel opslaan", fontWeight = FontWeight.Bold)
+            }
+            if (saved) {
+                Text("Je profielinstellingen zijn opgeslagen.", color = FitCyan, fontSize = 12.sp)
+            }
         }
     }
 }
