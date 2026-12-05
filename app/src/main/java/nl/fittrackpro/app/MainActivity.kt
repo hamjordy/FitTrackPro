@@ -357,7 +357,14 @@ private fun ActivityScreen(modifier: Modifier = Modifier) {
                                         .putExtra(ActivityTrackingService.EXTRA_TYPE, activityType)
                                     ContextCompat.startForegroundService(context, serviceIntent)
                                 } else {
-                                    permissionLauncher.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION))
+                                    val permissions = mutableListOf(
+                                        android.Manifest.permission.ACCESS_FINE_LOCATION,
+                                        android.Manifest.permission.ACCESS_COARSE_LOCATION
+                                    )
+                                    if (android.os.Build.VERSION.SDK_INT >= 33) {
+                                        permissions.add(android.Manifest.permission.POST_NOTIFICATIONS)
+                                    }
+                                    permissionLauncher.launch(permissions.toTypedArray())
                                 }
                             },
                             modifier = Modifier.fillMaxWidth(),
