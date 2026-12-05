@@ -421,14 +421,21 @@ private fun ActivityScreen(modifier: Modifier = Modifier) {
             } else {
                 (0 until history.length()).toList().reversed().take(5).forEach { index ->
                     val entry = history.getJSONObject(index)
+                    val distanceKm = entry.optDouble("distanceMeters") / 1000.0
+                    val durationSeconds = entry.optInt("durationSeconds").coerceAtLeast(0)
+                    val averageSpeed = if (durationSeconds > 0) distanceKm / (durationSeconds / 3600.0) else 0.0
                     Card(colors = CardDefaults.cardColors(containerColor = FitSurface), shape = RoundedCornerShape(14.dp)) {
                         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Route, tint = FitLime, contentDescription = null)
                             Column(Modifier.weight(1f).padding(start = 10.dp)) {
                                 Text(entry.optString("type"), color = FitText, fontWeight = FontWeight.SemiBold)
                                 Text(SimpleDateFormat("dd MMM · HH:mm", Locale.getDefault()).format(Date(entry.optLong("date"))), color = FitMuted, fontSize = 11.sp)
+                                Text(String.format(Locale.getDefault(), "%02d:%02d min · %.1f km/u gemiddeld", durationSeconds / 60, durationSeconds % 60, averageSpeed), color = FitMuted, fontSize = 10.sp)
                             }
-                            Text(String.format(Locale.getDefault(), "%.2f km", entry.optDouble("distanceMeters") / 1000.0), color = FitLime, fontWeight = FontWeight.Bold)
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(String.format(Locale.getDefault(), "%.2f km", distanceKm), color = FitLime, fontWeight = FontWeight.Bold)
+                                Text(if (entry.optJSONArray("routePoints")?.length() ?: 0 > 0) "Route bewaard" else "Geen routepunten", color = FitMuted, fontSize = 9.sp)
+                            }
                         }
                     }
                 }
