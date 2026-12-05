@@ -136,6 +136,7 @@ class ActivityTrackingService : Service() {
                     while (route.length() > 5000) route.remove(0)
                     prefs.edit()
                         .putFloat(KEY_DISTANCE, distanceMeters)
+                        .putFloat("background_speed_kmh", (location.speed * 3.6f).coerceAtLeast(0f))
                         .putString(KEY_ROUTE, route.toString())
                         .putLong(KEY_LAST_FIX, location.time)
                         .putFloat("background_latitude", location.latitude.toFloat())
