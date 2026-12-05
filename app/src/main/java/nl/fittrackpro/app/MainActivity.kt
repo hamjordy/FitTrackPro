@@ -369,6 +369,7 @@ private fun ActivityScreen(modifier: Modifier = Modifier) {
                                     distanceMeters = 0f; elapsedSeconds = 0; currentSpeedKmh = 0f; lastLocation = null; routePoints = mutableListOf()
                                     isPaused = false; isTracking = true; status = "GPS wordt gestart…"
                                     val serviceIntent = android.content.Intent(context, ActivityTrackingService::class.java)
+                                        .setAction(ActivityTrackingService.ACTION_START)
                                         .putExtra(ActivityTrackingService.EXTRA_TYPE, activityType)
                                     ContextCompat.startForegroundService(context, serviceIntent)
                                 } else {
