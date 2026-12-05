@@ -11,6 +11,7 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import androidx.core.app.NotificationCompat
@@ -26,6 +27,15 @@ class ActivityTrackingService : Service() {
     private var activityType = "Activiteit"
     private var elapsedBeforeCurrentRun = 0L
     private var segmentStartedAt = 0L
+    private val timerHandler = Handler(Looper.getMainLooper())
+    private val timerTick = object : Runnable {
+        override fun run() {
+            if (prefs.getBoolean(KEY_ACTIVE, false) && !paused) {
+                prefs.edit().putLong(KEY_ELAPSED, currentElapsedSeconds()).apply()
+                timerHandler.postDelayed(this, 1000L)
+            }
+        }
+    }
 
     private val prefs by lazy { getSharedPreferences(PREFS, MODE_PRIVATE) }
 
@@ -60,6 +70,7 @@ class ActivityTrackingService : Service() {
                     segmentStartedAt = System.currentTimeMillis()
                     prefs.edit().putBoolean(KEY_PAUSED, false)
                         .putLong(KEY_SEGMENT_START, segmentStartedAt).apply()
+                    startTimerTicker()
                     startLocationUpdates()
                     updateNotification("GPS-activiteit loopt · $activityType")
                 }
@@ -91,6 +102,7 @@ class ActivityTrackingService : Service() {
             .remove(KEY_LAST_FIX)
             .apply()
         enterForeground("GPS-registratie actief · $activityType")
+        startTimerTicker()
         startLocationUpdates()
     }
 
@@ -107,7 +119,10 @@ class ActivityTrackingService : Service() {
         }
         restoreLastLocation()
         enterForeground(if (paused) "Activiteit gepauzeerd" else "GPS-activiteit hersteld · $activityType")
-        if (!paused) startLocationUpdates()
+        if (!paused) {
+            startTimerTicker()
+            startLocationUpdates()
+        }
     }
 
     private fun restoreLastLocation() {
@@ -175,6 +190,11 @@ class ActivityTrackingService : Service() {
         }
     }
 
+    private fun startTimerTicker() {
+        timerHandler.removeCallbacks(timerTick)
+        if (!paused && prefs.getBoolean(KEY_ACTIVE, false)) timerHandler.postDelayed(timerTick, 1000L)
+    }
+
     private fun currentElapsedSeconds(): Long {
         val runningMillis = if (!paused && segmentStartedAt > 0L) {
             (System.currentTimeMillis() - segmentStartedAt).coerceAtLeast(0L)
@@ -192,6 +212,7 @@ class ActivityTrackingService : Service() {
 
     private fun stopTracking() {
         removeLocationUpdates()
+        timerHandler.removeCallbacks(timerTick)
         prefs.edit()
             .putFloat(KEY_DISTANCE, distanceMeters)
             .putLong(KEY_ELAPSED, currentElapsedSeconds())
@@ -241,6 +262,7 @@ class ActivityTrackingService : Service() {
     }
 
     override fun onDestroy() {
+        timerHandler.removeCallbacks(timerTick)
         removeLocationUpdates()
         super.onDestroy()
     }
