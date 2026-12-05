@@ -47,8 +47,8 @@ class ActivityTrackingService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_STOP -> {
-                stopTracking()
+            ACTION_STOP, ACTION_STOP_AND_SAVE -> {
+                stopTracking(saveToHistory = intent.action == ACTION_STOP_AND_SAVE)
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 return START_NOT_STICKY
@@ -210,12 +210,31 @@ class ActivityTrackingService : Service() {
         listener = null
     }
 
-    private fun stopTracking() {
+    private fun stopTracking(saveToHistory: Boolean = false) {
         removeLocationUpdates()
         timerHandler.removeCallbacks(timerTick)
+        val finalElapsed = currentElapsedSeconds()
+        val finalDistance = prefs.getFloat(KEY_DISTANCE, distanceMeters)
+        val route = readRoute()
+        if (saveToHistory && (finalElapsed > 0L || finalDistance > 0f || route.length() > 0)) {
+            val historyPrefs = getSharedPreferences("fittrack_activity", MODE_PRIVATE)
+            val history = try {
+                JSONArray(historyPrefs.getString("activity_history", "[]") ?: "[]")
+            } catch (_: Exception) {
+                JSONArray()
+            }
+            history.put(JSONObject()
+                .put("date", System.currentTimeMillis())
+                .put("type", activityType)
+                .put("distanceMeters", finalDistance.toDouble())
+                .put("durationSeconds", finalElapsed.toInt())
+                .put("routePoints", route))
+            while (history.length() > 50) history.remove(0)
+            historyPrefs.edit().putString("activity_history", history.toString()).apply()
+        }
         prefs.edit()
-            .putFloat(KEY_DISTANCE, distanceMeters)
-            .putLong(KEY_ELAPSED, currentElapsedSeconds())
+            .putFloat(KEY_DISTANCE, finalDistance)
+            .putLong(KEY_ELAPSED, finalElapsed)
             .putLong(KEY_SEGMENT_START, 0L)
             .putBoolean(KEY_ACTIVE, false)
             .putBoolean(KEY_PAUSED, false)
@@ -245,7 +264,7 @@ class ActivityTrackingService : Service() {
             .addAction(
                 android.R.drawable.ic_menu_close_clear_cancel,
                 "Stoppen",
-                serviceActionPendingIntent(ACTION_STOP, 3)
+                serviceActionPendingIntent(ACTION_STOP_AND_SAVE, 3)
             )
             .build()
 
@@ -272,6 +291,7 @@ class ActivityTrackingService : Service() {
     companion object {
         const val ACTION_START = "nl.fittrackpro.app.action.START_TRACKING"
         const val ACTION_STOP = "nl.fittrackpro.app.action.STOP_TRACKING"
+        const val ACTION_STOP_AND_SAVE = "nl.fittrackpro.app.action.STOP_AND_SAVE_TRACKING"
         const val ACTION_PAUSE = "nl.fittrackpro.app.action.PAUSE_TRACKING"
         const val ACTION_RESUME = "nl.fittrackpro.app.action.RESUME_TRACKING"
         const val EXTRA_TYPE = "activity_type"
