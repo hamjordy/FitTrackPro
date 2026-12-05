@@ -461,7 +461,53 @@ private fun ActivityScreen(modifier: Modifier = Modifier) {
                     Text(String.format(Locale.getDefault(), "Duur: %02d:%02d", durationDetail / 60, durationDetail % 60), color = FitText)
                     Text(String.format(Locale.getDefault(), "Gemiddelde snelheid: %.1f km/u", averageDetail), color = FitCyan)
                     Text("Opgeslagen GPS-routepunten: " + points.length(), color = FitMuted, fontSize = 12.sp)
-                    Text(if (points.length() >= 2) "De routegegevens zijn bewaard; een kaartweergave volgt hierna." else "Geen GPS-routepunten beschikbaar voor deze activiteit.", color = FitMuted, fontSize = 11.sp)
+                    if (points.length() >= 2) {
+                        Canvas(
+                            modifier = Modifier.fillMaxWidth()
+                                .height(170.dp)
+                                .background(FitBackground, RoundedCornerShape(12.dp))
+                        ) {
+                            val coordinates = (0 until points.length()).mapNotNull { index ->
+                                val point = points.optJSONObject(index) ?: return@mapNotNull null
+                                val latitude = point.optDouble("latitude", Double.NaN).toFloat()
+                                val longitude = point.optDouble("longitude", Double.NaN).toFloat()
+                                if (latitude.isFinite() && longitude.isFinite()) latitude to longitude else null
+                            }
+                            if (coordinates.size >= 2) {
+                                val minLat = coordinates.minOf { it.first }
+                                val maxLat = coordinates.maxOf { it.first }
+                                val minLon = coordinates.minOf { it.second }
+                                val maxLon = coordinates.maxOf { it.second }
+                                val latSpan = (maxLat - minLat).coerceAtLeast(0.00001f)
+                                val lonSpan = (maxLon - minLon).coerceAtLeast(0.00001f)
+                                val inset = 18.dp.toPx()
+                                val drawableWidth = (size.width - inset * 2).coerceAtLeast(1f)
+                                val drawableHeight = (size.height - inset * 2).coerceAtLeast(1f)
+                                val path = Path()
+                                coordinates.forEachIndexed { index, coordinate ->
+                                    val x = inset + ((coordinate.second - minLon) / lonSpan) * drawableWidth
+                                    val y = size.height - inset - ((coordinate.first - minLat) / latSpan) * drawableHeight
+                                    if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                                }
+                                drawPath(path, FitLime, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round))
+                                val first = coordinates.first()
+                                val last = coordinates.last()
+                                val start = androidx.compose.ui.geometry.Offset(
+                                    inset + ((first.second - minLon) / lonSpan) * drawableWidth,
+                                    size.height - inset - ((first.first - minLat) / latSpan) * drawableHeight
+                                )
+                                val end = androidx.compose.ui.geometry.Offset(
+                                    inset + ((last.second - minLon) / lonSpan) * drawableWidth,
+                                    size.height - inset - ((last.first - minLat) / latSpan) * drawableHeight
+                                )
+                                drawCircle(FitCyan, radius = 6.dp.toPx(), center = start)
+                                drawCircle(FitLime, radius = 6.dp.toPx(), center = end)
+                            }
+                        }
+                        Text("Schematische routeweergave · geen straatkaart.", color = FitMuted, fontSize = 11.sp)
+                    } else {
+                        Text("Geen GPS-routepunten beschikbaar voor deze activiteit.", color = FitMuted, fontSize = 11.sp)
+                    }
                 }
             },
             confirmButton = {
