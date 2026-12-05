@@ -24,6 +24,8 @@ class ActivityTrackingService : Service() {
     private var distanceMeters = 0f
     private var paused = false
     private var activityType = "Activiteit"
+    private var elapsedBeforeCurrentRun = 0L
+    private var segmentStartedAt = 0L
 
     private val prefs by lazy { getSharedPreferences(PREFS, MODE_PRIVATE) }
 
@@ -43,8 +45,11 @@ class ActivityTrackingService : Service() {
             }
             ACTION_PAUSE -> {
                 if (prefs.getBoolean(KEY_ACTIVE, false)) {
+                    elapsedBeforeCurrentRun = currentElapsedSeconds()
                     paused = true
-                    prefs.edit().putBoolean(KEY_PAUSED, true).apply()
+                    prefs.edit().putBoolean(KEY_PAUSED, true)
+                        .putLong(KEY_ELAPSED, elapsedBeforeCurrentRun)
+                        .putLong(KEY_SEGMENT_START, 0L).apply()
                     removeLocationUpdates()
                     updateNotification("Activiteit gepauzeerd")
                 }
@@ -52,7 +57,9 @@ class ActivityTrackingService : Service() {
             ACTION_RESUME -> {
                 if (prefs.getBoolean(KEY_ACTIVE, false)) {
                     paused = false
-                    prefs.edit().putBoolean(KEY_PAUSED, false).apply()
+                    segmentStartedAt = System.currentTimeMillis()
+                    prefs.edit().putBoolean(KEY_PAUSED, false)
+                        .putLong(KEY_SEGMENT_START, segmentStartedAt).apply()
                     startLocationUpdates()
                     updateNotification("GPS-activiteit loopt · $activityType")
                 }
@@ -70,7 +77,11 @@ class ActivityTrackingService : Service() {
         distanceMeters = 0f
         paused = false
         lastLocation = null
+        elapsedBeforeCurrentRun = 0L
+        segmentStartedAt = System.currentTimeMillis()
         prefs.edit()
+            .putLong(KEY_ELAPSED, 0L)
+            .putLong(KEY_SEGMENT_START, segmentStartedAt)
             .putBoolean(KEY_ACTIVE, true)
             .putBoolean(KEY_PAUSED, false)
             .putString(KEY_TYPE, type)
@@ -88,6 +99,12 @@ class ActivityTrackingService : Service() {
         activityType = prefs.getString(KEY_TYPE, "Activiteit") ?: "Activiteit"
         distanceMeters = prefs.getFloat(KEY_DISTANCE, 0f)
         paused = prefs.getBoolean(KEY_PAUSED, false)
+        elapsedBeforeCurrentRun = prefs.getLong(KEY_ELAPSED, 0L)
+        segmentStartedAt = prefs.getLong(KEY_SEGMENT_START, 0L)
+        if (!paused && segmentStartedAt == 0L) {
+            segmentStartedAt = System.currentTimeMillis()
+            prefs.edit().putLong(KEY_SEGMENT_START, segmentStartedAt).apply()
+        }
         restoreLastLocation()
         enterForeground(if (paused) "Activiteit gepauzeerd" else "GPS-activiteit hersteld · $activityType")
         if (!paused) startLocationUpdates()
@@ -158,6 +175,13 @@ class ActivityTrackingService : Service() {
         }
     }
 
+    private fun currentElapsedSeconds(): Long {
+        val runningMillis = if (!paused && segmentStartedAt > 0L) {
+            (System.currentTimeMillis() - segmentStartedAt).coerceAtLeast(0L)
+        } else 0L
+        return elapsedBeforeCurrentRun + runningMillis / 1000L
+    }
+
     private fun readRoute(): JSONArray =
         try { JSONArray(prefs.getString(KEY_ROUTE, "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
 
@@ -170,6 +194,8 @@ class ActivityTrackingService : Service() {
         removeLocationUpdates()
         prefs.edit()
             .putFloat(KEY_DISTANCE, distanceMeters)
+            .putLong(KEY_ELAPSED, currentElapsedSeconds())
+            .putLong(KEY_SEGMENT_START, 0L)
             .putBoolean(KEY_ACTIVE, false)
             .putBoolean(KEY_PAUSED, false)
             .putBoolean("background_tracking_finished", true)
@@ -234,6 +260,8 @@ class ActivityTrackingService : Service() {
         private const val KEY_PAUSED = "background_tracking_paused"
         private const val KEY_TYPE = "background_activity_type"
         private const val KEY_DISTANCE = "background_distance_meters"
+        private const val KEY_ELAPSED = "background_elapsed_seconds"
+        private const val KEY_SEGMENT_START = "background_segment_start_ms"
         private const val KEY_ROUTE = "background_route_points"
         private const val KEY_LAST_FIX = "background_last_fix"
     }
