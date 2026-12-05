@@ -718,15 +718,19 @@ private fun ProgressScreen(modifier: Modifier = Modifier) {
     val weeklyGoal = context.getSharedPreferences("fittrack_profile", Context.MODE_PRIVATE)
         .getInt("weekly_goal_minutes", 150).coerceIn(30, 600)
     val totalTrainingSessions = weekWorkouts.size + weekActivities.size
-    val dailySets = (0..6).map { day ->
-        val start = (calendar.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, day) }
-        val end = (start.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }
-        weekWorkouts.filter { it.date >= start.timeInMillis && it.date < end.timeInMillis }.sumOf { it.completedSets }
+    val activityTypes = listOf("Wandelen", "Hardlopen", "Fietsen")
+    val typeStats = activityTypes.map { type ->
+        val matching = weekActivities.filter { it.type.equals(type, ignoreCase = true) }
+        Triple(type, matching.sumOf { it.durationSeconds } / 60, matching.sumOf { it.distanceMeters } / 1000.0)
     }
     val dailyOutdoorMinutes = (0..6).map { day ->
         val start = (calendar.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, day) }
         val end = (start.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }
         weekActivities.filter { it.date >= start.timeInMillis && it.date < end.timeInMillis }.sumOf { it.durationSeconds } / 60
+    }
+    val dailyLabels = (0..6).map { day ->
+        val date = (calendar.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, day) }
+        SimpleDateFormat("EE", Locale.getDefault()).format(date.time).replaceFirstChar { it.uppercase(Locale.getDefault()) }
     }
     val maxOutdoorMinutes = (dailyOutdoorMinutes.maxOrNull() ?: 0).coerceAtLeast(1)
     val goalProgress = (outdoorMinutes.toFloat() / weeklyGoal).coerceIn(0f, 1f)
@@ -751,6 +755,23 @@ private fun ProgressScreen(modifier: Modifier = Modifier) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 MetricCard("Buitensport", outdoorMinutes.toString(), "minuten deze week", Icons.Default.DirectionsRun, Modifier.weight(1f))
                 MetricCard("Afstand", String.format(Locale.getDefault(), "%.1f", outdoorDistanceKm), "kilometer deze week", Icons.Default.Route, Modifier.weight(1f))
+            }
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = FitSurface), shape = RoundedCornerShape(20.dp)) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("ACTIVITEITEN PER SPORT", color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                    typeStats.forEach { (type, minutes, distance) ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(type, color = FitText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Text("$minutes min deze week", color = FitMuted, fontSize = 11.sp)
+                            }
+                            Text(String.format(Locale.getDefault(), "%.2f km", distance), color = FitLime, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        }
+                        if (type != activityTypes.last()) HorizontalDivider(color = FitSurfaceAlt)
+                    }
+                }
             }
         }
         item {
@@ -790,7 +811,7 @@ private fun ProgressScreen(modifier: Modifier = Modifier) {
                                             .background(if (minutes > 0) FitCyan else FitSurfaceAlt, RoundedCornerShape(topStart = 7.dp, topEnd = 7.dp))
                                     )
                                 }
-                                Text(listOf("Ma", "Di", "Wo", "Do", "Vr", "Za", "Zo")[index], color = FitMuted, fontSize = 10.sp)
+                                Text(dailyLabels[index], color = FitMuted, fontSize = 10.sp)
                             }
                         }
                     }
