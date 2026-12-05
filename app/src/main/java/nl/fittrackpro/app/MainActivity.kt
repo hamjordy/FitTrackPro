@@ -211,17 +211,18 @@ private fun PlaceholderScreen(title: String, description: String, icon: ImageVec
 @Composable
 private fun ActivityScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    var activityType by remember { mutableStateOf("Wandelen") }
-    var isTracking by remember { mutableStateOf(false) }
-    var isPaused by remember { mutableStateOf(false) }
+    val servicePrefs = remember { context.getSharedPreferences("fittrack_activity_service", Context.MODE_PRIVATE) }
+    var activityType by remember { mutableStateOf(servicePrefs.getString("background_activity_type", "Wandelen") ?: "Wandelen") }
+    var isTracking by remember { mutableStateOf(servicePrefs.getBoolean("background_tracking_active", false)) }
+    var isPaused by remember { mutableStateOf(servicePrefs.getBoolean("background_tracking_paused", false)) }
     var hasLocationPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
                 ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
         )
     }
-    var distanceMeters by remember { mutableFloatStateOf(0f) }
-    var elapsedSeconds by remember { mutableIntStateOf(0) }
+    var distanceMeters by remember { mutableFloatStateOf(servicePrefs.getFloat("background_distance_meters", 0f)) }
+    var elapsedSeconds by remember { mutableIntStateOf(servicePrefs.getLong("background_elapsed_seconds", 0L).toInt()) }
     var currentSpeedKmh by remember { mutableFloatStateOf(0f) }
     var lastLocation by remember { mutableStateOf<Location?>(null) }
     var status by remember { mutableStateOf("Klaar om te starten") }
@@ -236,17 +237,12 @@ private fun ActivityScreen(modifier: Modifier = Modifier) {
         if (!hasLocationPermission) status = "Locatietoestemming is nodig voor GPS-registratie."
     }
 
-    LaunchedEffect(isTracking, isPaused) {
-        while (isTracking && !isPaused) {
-            kotlinx.coroutines.delay(1000)
-            elapsedSeconds += 1
-        }
-    }
-
-    LaunchedEffect(isTracking, isPaused) {
+    LaunchedEffect(isTracking) {
         while (isTracking) {
+            val active = servicePrefs.getBoolean("background_tracking_active", false)
+            isPaused = servicePrefs.getBoolean("background_tracking_paused", false)
+            elapsedSeconds = servicePrefs.getLong("background_elapsed_seconds", 0L).toInt()
             if (!isPaused) {
-                val servicePrefs = context.getSharedPreferences("fittrack_activity_service", Context.MODE_PRIVATE)
                 distanceMeters = servicePrefs.getFloat("background_distance_meters", distanceMeters)
                 currentSpeedKmh = servicePrefs.getFloat("background_speed_kmh", 0f)
                 val rawRoute = servicePrefs.getString("background_route_points", "[]") ?: "[]"
@@ -262,11 +258,13 @@ private fun ActivityScreen(modifier: Modifier = Modifier) {
                     })
                 }
                 routePoints = restoredPoints
-                status = if (restoredPoints.isNotEmpty()) {
-                    "GPS actief · ${restoredPoints.size} routepunten"
-                } else {
-                    "GPS zoekt satellieten…"
-                }
+            }
+            if (!active) {
+                isTracking = false
+                isPaused = false
+                status = "Tracking is beëindigd. Je kunt de opgeslagen route bekijken."
+            } else {
+                status = if (isPaused) "Activiteit gepauzeerd" else if (routePoints.isNotEmpty()) "GPS actief · ${routePoints.size} routepunten" else "GPS zoekt satellieten…"
             }
             kotlinx.coroutines.delay(1000)
         }
@@ -279,11 +277,12 @@ private fun ActivityScreen(modifier: Modifier = Modifier) {
         val servicePrefs = context.getSharedPreferences("fittrack_activity_service", Context.MODE_PRIVATE)
         val points = try { JSONArray(servicePrefs.getString("background_route_points", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
         val finalDistanceMeters = servicePrefs.getFloat("background_distance_meters", distanceMeters)
+        val finalDurationSeconds = servicePrefs.getLong("background_elapsed_seconds", elapsedSeconds.toLong()).toInt()
         val entry = org.json.JSONObject()
             .put("date", System.currentTimeMillis())
             .put("type", activityType)
             .put("distanceMeters", finalDistanceMeters.toDouble())
-            .put("durationSeconds", elapsedSeconds)
+            .put("durationSeconds", finalDurationSeconds)
             .put("routePoints", points)
         history.put(entry)
         while (history.length() > 50) history.remove(0)
@@ -302,7 +301,7 @@ private fun ActivityScreen(modifier: Modifier = Modifier) {
         item {
             Text("BUITENACTIVITEITEN", color = FitLime, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
             Text("Activiteit", color = FitText, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            Text("Registreer je route met GPS terwijl deze pagina geopend is.", color = FitMuted, fontSize = 13.sp)
+            Text("GPS-registratie blijft actief wanneer je andere apps gebruikt.", color = FitMuted, fontSize = 13.sp)
         }
         item {
             Card(colors = CardDefaults.cardColors(containerColor = FitSurface), shape = RoundedCornerShape(22.dp)) {
