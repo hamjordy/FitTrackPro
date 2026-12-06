@@ -284,16 +284,19 @@ fun TrainingScreen(modifier: Modifier = Modifier, language: String = "nl") {
                     enabled = active,
                     language = language,
                     onCompleteSet = {
-                        exercises = exercises.map {
-                            if (it.id == exercise.id) it.copy(completedSets = (it.completedSets + 1).coerceAtMost(it.sets)) else it
+                        val completedExercise = exercises.firstOrNull { it.id == exercise.id }
+                        if (completedExercise != null && completedExercise.completedSets < completedExercise.sets) {
+                            WorkoutStorage.saveRecord(context, completedExercise.name, completedExercise.weight)
+                            records = WorkoutStorage.loadRecords(context)
+                            exercises = exercises.map {
+                                if (it.id == exercise.id) it.copy(completedSets = it.completedSets + 1) else it
+                            }
                         }
                         restSeconds = 90
                         restActive = true
                     },
                     onAddWeight = {
                         val updatedWeight = exercise.weight + 2
-                        WorkoutStorage.saveRecord(context, exercise.name, updatedWeight)
-                        records = WorkoutStorage.loadRecords(context)
                         exercises = exercises.map { if (it.id == exercise.id) it.copy(weight = updatedWeight) else it }
                     },
                     onRemoveWeight = {
