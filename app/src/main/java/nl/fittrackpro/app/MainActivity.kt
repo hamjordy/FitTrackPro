@@ -89,7 +89,7 @@ private fun FitTrackApp() {
     ) { padding ->
         when (selected) {
             0 -> HomeScreen(Modifier.padding(padding), language) { selected = 2 }
-            1 -> TrainingScreen(Modifier.padding(padding))
+            1 -> TrainingScreen(Modifier.padding(padding), language)
             2 -> ActivityScreen(Modifier.padding(padding))
             3 -> ProgressScreen(Modifier.padding(padding))
             else -> ProfileScreen(Modifier.padding(padding), language) { newLanguage ->
