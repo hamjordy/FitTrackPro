@@ -104,6 +104,8 @@ private fun FitTrackApp() {
 private fun HomeScreen(modifier: Modifier = Modifier, language: String = "nl", onStartActivity: () -> Unit = {}) {
     val isEnglish = language == "en"
     val context = LocalContext.current
+    val weeklyGoalMinutes = context.getSharedPreferences("fittrack_profile", Context.MODE_PRIVATE)
+        .getInt("weekly_goal_minutes", 150).coerceIn(30, 600)
     val activityStats = remember {
         val raw = context.getSharedPreferences("fittrack_activity", Context.MODE_PRIVATE)
             .getString("activity_history", "[]") ?: "[]"
@@ -143,7 +145,7 @@ private fun HomeScreen(modifier: Modifier = Modifier, language: String = "nl", o
         }
     }
     val weeklyMinutes = activityStats.third / 60
-    val weeklyProgress = (weeklyMinutes / 150f).coerceIn(0f, 1f)
+    val weeklyProgress = (weeklyMinutes.toFloat() / weeklyGoalMinutes).coerceIn(0f, 1f)
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 24.dp),
@@ -177,7 +179,7 @@ private fun HomeScreen(modifier: Modifier = Modifier, language: String = "nl", o
                     }
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(weeklyMinutes.toString(), color = FitLime, fontSize = 42.sp, fontWeight = FontWeight.Bold)
-                        Text(if (isEnglish) " / 150 min" else " / 150 min", color = FitMuted, fontSize = 14.sp, modifier = Modifier.padding(start = 7.dp, bottom = 8.dp))
+                        Text(" / $weeklyGoalMinutes min", color = FitMuted, fontSize = 14.sp, modifier = Modifier.padding(start = 7.dp, bottom = 8.dp))
                     }
                     LinearProgressIndicator(
                         progress = { weeklyProgress },
@@ -185,7 +187,7 @@ private fun HomeScreen(modifier: Modifier = Modifier, language: String = "nl", o
                         color = FitLime,
                         trackColor = FitSurfaceAlt
                     )
-                    Text(if (weeklyMinutes >= 150) if (isEnglish) "Weekly goal reached! Great work." else "Weekdoel behaald! Goed bezig." else if (isEnglish) "You need ${150 - weeklyMinutes} more minutes to reach your weekly goal." else "Je hebt nog ${150 - weeklyMinutes} minuten nodig voor je weekdoel.", color = FitMuted, fontSize = 12.sp)
+                    Text(if (weeklyMinutes >= weeklyGoalMinutes) if (isEnglish) "Weekly goal reached! Great work." else "Weekdoel behaald! Goed bezig." else if (isEnglish) "You need ${weeklyGoalMinutes - weeklyMinutes} more minutes to reach your weekly goal." else "Je hebt nog ${weeklyGoalMinutes - weeklyMinutes} minuten nodig voor je weekdoel.", color = FitMuted, fontSize = 12.sp)
                 }
             }
         }
