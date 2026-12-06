@@ -91,7 +91,7 @@ private fun FitTrackApp() {
             0 -> HomeScreen(Modifier.padding(padding), language) { selected = 2 }
             1 -> TrainingScreen(Modifier.padding(padding), language)
             2 -> ActivityScreen(Modifier.padding(padding), language)
-            3 -> ProgressScreen(Modifier.padding(padding))
+            3 -> ProgressScreen(Modifier.padding(padding), language)
             else -> ProfileScreen(Modifier.padding(padding), language) { newLanguage ->
                 language = newLanguage
                 context.getSharedPreferences("fittrack_profile", Context.MODE_PRIVATE).edit().putString("app_language", newLanguage).apply()
@@ -700,7 +700,9 @@ private data class ProgressRecord(val exercise: String, val maxWeight: Int)
 private data class ProgressActivity(val date: Long, val type: String, val distanceMeters: Double, val durationSeconds: Int)
 
 @Composable
-private fun ProgressScreen(modifier: Modifier = Modifier) {
+private fun ProgressScreen(modifier: Modifier = Modifier, language: String = "nl") {
+    val isEnglish = language == "en"
+    fun tr(dutch: String, english: String) = if (isEnglish) english else dutch
     val context = LocalContext.current
     val history = remember {
         try {
@@ -775,31 +777,31 @@ private fun ProgressScreen(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Text("JOUW ONTWIKKELING", color = FitLime, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
-            Text("Voortgang", color = FitText, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            Text("Eén overzicht van je krachttraining en buitensport.", color = FitMuted, fontSize = 13.sp)
+            Text(tr("JOUW ONTWIKKELING", "YOUR PROGRESS"), color = FitLime, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+            Text(tr("Voortgang", "Progress"), color = FitText, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            Text(tr("Eén overzicht van je krachttraining en buitensport.", "One overview of your strength training and outdoor activities."), color = FitMuted, fontSize = 13.sp)
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                MetricCard("Trainingen", totalTrainingSessions.toString(), "deze week", Icons.Default.FitnessCenter, Modifier.weight(1f))
-                MetricCard("Sets", totalSets.toString(), "krachttraining deze week", Icons.Default.CheckCircle, Modifier.weight(1f))
+                MetricCard(tr("Trainingen", "Workouts"), totalTrainingSessions.toString(), tr("deze week", "this week"), Icons.Default.FitnessCenter, Modifier.weight(1f))
+                MetricCard("Sets", totalSets.toString(), tr("krachttraining deze week", "strength training this week"), Icons.Default.CheckCircle, Modifier.weight(1f))
             }
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                MetricCard("Buitensport", outdoorMinutes.toString(), "minuten deze week", Icons.Default.DirectionsRun, Modifier.weight(1f))
-                MetricCard("Afstand", String.format(Locale.getDefault(), "%.1f", outdoorDistanceKm), "kilometer deze week", Icons.Default.Route, Modifier.weight(1f))
+                MetricCard(tr("Buitensport", "Outdoor"), outdoorMinutes.toString(), tr("minuten deze week", "minutes this week"), Icons.Default.DirectionsRun, Modifier.weight(1f))
+                MetricCard(tr("Afstand", "Distance"), String.format(Locale.getDefault(), "%.1f", outdoorDistanceKm), tr("kilometer deze week", "kilometres this week"), Icons.Default.Route, Modifier.weight(1f))
             }
         }
         item {
             Card(colors = CardDefaults.cardColors(containerColor = FitSurface), shape = RoundedCornerShape(20.dp)) {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("ACTIVITEITEN PER SPORT", color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                    Text(tr("ACTIVITEITEN PER SPORT", "ACTIVITIES BY SPORT"), color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                     typeStats.forEach { (type, minutes, distance) ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(type, color = FitText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                                Text("$minutes min deze week", color = FitMuted, fontSize = 11.sp)
+                                Text(if (isEnglish) when (type) { "Wandelen" -> "Walking"; "Hardlopen" -> "Running"; "Fietsen" -> "Cycling"; else -> type } else type, color = FitText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Text(tr("$minutes min deze week", "$minutes min this week"), color = FitMuted, fontSize = 11.sp)
                             }
                             Text(String.format(Locale.getDefault(), "%.2f km", distance), color = FitLime, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
@@ -811,7 +813,7 @@ private fun ProgressScreen(modifier: Modifier = Modifier) {
         item {
             Card(colors = CardDefaults.cardColors(containerColor = FitSurface), shape = RoundedCornerShape(20.dp)) {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("WEKELIJKS BEWEEGDOEL", color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                    Text(tr("WEKELIJKS BEWEEGDOEL", "WEEKLY ACTIVITY GOAL"), color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text("$outdoorMinutes", color = FitLime, fontSize = 30.sp, fontWeight = FontWeight.Bold)
                         Text(" / $weeklyGoal min", color = FitMuted, fontSize = 12.sp, modifier = Modifier.padding(start = 7.dp, bottom = 5.dp))
@@ -823,7 +825,7 @@ private fun ProgressScreen(modifier: Modifier = Modifier) {
                         trackColor = FitSurfaceAlt
                     )
                     Text(
-                        if (outdoorMinutes >= weeklyGoal) "Je wekelijkse beweegdoel is behaald!" else "Nog ${weeklyGoal - outdoorMinutes} minuten tot je doel.",
+                        if (outdoorMinutes >= weeklyGoal) tr("Je wekelijkse beweegdoel is behaald!", "Weekly activity goal reached!") else tr("Nog ${weeklyGoal - outdoorMinutes} minuten tot je doel.", "${weeklyGoal - outdoorMinutes} minutes to reach your goal."),
                         color = FitMuted,
                         fontSize = 11.sp
                     )
@@ -833,7 +835,7 @@ private fun ProgressScreen(modifier: Modifier = Modifier) {
         item {
             Card(colors = CardDefaults.cardColors(containerColor = FitSurface), shape = RoundedCornerShape(20.dp)) {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text("BUITENACTIVITEITEN PER DAG", color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                    Text(tr("BUITENACTIVITEITEN PER DAG", "OUTDOOR ACTIVITY PER DAY"), color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
                         dailyOutdoorMinutes.forEachIndexed { index, minutes ->
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -849,15 +851,15 @@ private fun ProgressScreen(modifier: Modifier = Modifier) {
                             }
                         }
                     }
-                    Text("Minuten wandelen, hardlopen en fietsen per dag.", color = FitMuted, fontSize = 11.sp)
+                    Text(tr("Minuten wandelen, hardlopen en fietsen per dag.", "Daily minutes spent walking, running and cycling."), color = FitMuted, fontSize = 11.sp)
                 }
             }
         }
         item {
-            Text("PERSOONLIJKE RECORDS", color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+            Text(tr("PERSOONLIJKE RECORDS", "PERSONAL RECORDS"), color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
             if (records.isEmpty()) {
                 Card(colors = CardDefaults.cardColors(containerColor = FitSurface), shape = RoundedCornerShape(16.dp)) {
-                    Text("Je records verschijnen hier zodra je gewichten registreert in Training.", color = FitMuted, fontSize = 12.sp, modifier = Modifier.padding(16.dp))
+                    Text(tr("Je records verschijnen hier zodra je gewichten registreert in Training.", "Your records will appear here once you log weights in Training."), color = FitMuted, fontSize = 12.sp, modifier = Modifier.padding(16.dp))
                 }
             }
         }
@@ -872,8 +874,8 @@ private fun ProgressScreen(modifier: Modifier = Modifier) {
             }
         }
         item {
-            Text("RECENTE BUITENACTIVITEITEN", color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-            if (activities.isEmpty()) Text("Je opgeslagen wandel-, hardloop- en fietssessies verschijnen hier.", color = FitMuted, fontSize = 12.sp)
+            Text(tr("RECENTE BUITENACTIVITEITEN", "RECENT OUTDOOR ACTIVITIES"), color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+            if (activities.isEmpty()) Text(tr("Je opgeslagen wandel-, hardloop- en fietssessies verschijnen hier.", "Your saved walking, running and cycling sessions will appear here."), color = FitMuted, fontSize = 12.sp)
         }
         items(activities.take(8).size) { index ->
             val entry = activities[index]
@@ -881,8 +883,8 @@ private fun ProgressScreen(modifier: Modifier = Modifier) {
                 Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Route, contentDescription = null, tint = FitCyan)
                     Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                        Text(entry.type, color = FitText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                        Text(SimpleDateFormat("dd MMM yyyy · HH:mm", Locale.getDefault()).format(Date(entry.date)), color = FitMuted, fontSize = 11.sp)
+                        Text(if (isEnglish) when (entry.type) { "Wandelen" -> "Walking"; "Hardlopen" -> "Running"; "Fietsen" -> "Cycling"; else -> entry.type } else entry.type, color = FitText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        Text(SimpleDateFormat("dd MMM yyyy · HH:mm", if (isEnglish) Locale.ENGLISH else Locale.getDefault()).format(Date(entry.date)), color = FitMuted, fontSize = 11.sp)
                         Text(String.format(Locale.getDefault(), "%02d:%02d min", entry.durationSeconds / 60, entry.durationSeconds % 60), color = FitMuted, fontSize = 10.sp)
                     }
                     Text(String.format(Locale.getDefault(), "%.2f km", entry.distanceMeters / 1000.0), color = FitLime, fontWeight = FontWeight.Bold)
@@ -890,8 +892,8 @@ private fun ProgressScreen(modifier: Modifier = Modifier) {
             }
         }
         item {
-            Text("RECENTE KRACHTTRAININGEN", color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-            if (history.isEmpty()) Text("Je eerste afgeronde workout verschijnt hier.", color = FitMuted, fontSize = 12.sp)
+            Text(tr("RECENTE KRACHTTRAININGEN", "RECENT STRENGTH WORKOUTS"), color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+            if (history.isEmpty()) Text(tr("Je eerste afgeronde workout verschijnt hier.", "Your first completed workout will appear here."), color = FitMuted, fontSize = 12.sp)
         }
         items(history.take(8).size) { index ->
             val entry = history[index]
@@ -900,7 +902,7 @@ private fun ProgressScreen(modifier: Modifier = Modifier) {
                     Icon(Icons.Default.EventAvailable, contentDescription = null, tint = FitLime)
                     Column(Modifier.weight(1f).padding(start = 10.dp)) {
                         Text(SimpleDateFormat("dd MMM yyyy · HH:mm", Locale.getDefault()).format(Date(entry.date)), color = FitText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                        Text(entry.exerciseCount.toString() + " oefeningen · " + entry.completedSets + " sets", color = FitMuted, fontSize = 11.sp)
+                        Text(if (isEnglish) entry.exerciseCount.toString() + " exercises · " + entry.completedSets + " sets" else entry.exerciseCount.toString() + " oefeningen · " + entry.completedSets + " sets", color = FitMuted, fontSize = 11.sp)
                     }
                 }
             }
