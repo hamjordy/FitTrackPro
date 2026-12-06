@@ -40,10 +40,19 @@ private data class WorkoutExercise(
     val completedSets: Int = 0
 )
 
+private data class WorkoutExerciseResult(
+    val name: String,
+    val sets: Int,
+    val reps: Int,
+    val weight: Int,
+    val completedSets: Int
+)
+
 private data class WorkoutHistory(
     val date: Long,
     val exerciseCount: Int,
-    val completedSets: Int
+    val completedSets: Int,
+    val details: List<WorkoutExerciseResult> = emptyList()
 )
 private data class PersonalRecord(val exercise: String, val maxWeight: Int, val updatedAt: Long)
 
@@ -106,7 +115,23 @@ private object WorkoutStorage {
             val array = JSONArray(raw)
             (0 until array.length()).map { index ->
                 val item = array.getJSONObject(index)
-                WorkoutHistory(item.getLong("date"), item.getInt("exerciseCount"), item.getInt("completedSets"))
+                WorkoutHistory(
+                    item.getLong("date"),
+                    item.getInt("exerciseCount"),
+                    item.getInt("completedSets"),
+                    item.optJSONArray("details")?.let { details ->
+                        (0 until details.length()).map { detailIndex ->
+                            val detail = details.getJSONObject(detailIndex)
+                            WorkoutExerciseResult(
+                                detail.getString("name"),
+                                detail.optInt("sets", 0),
+                                detail.optInt("reps", 0),
+                                detail.optInt("weight", 0),
+                                detail.optInt("completedSets", 0)
+                            )
+                        }
+                    } ?: emptyList()
+                )
             }.sortedByDescending { it.date }
         } catch (_: Exception) {
             emptyList()
@@ -151,6 +176,17 @@ private object WorkoutStorage {
                 put("date", it.date)
                 put("exerciseCount", it.exerciseCount)
                 put("completedSets", it.completedSets)
+                put("details", JSONArray().apply {
+                    it.details.forEach { detail ->
+                        put(JSONObject().apply {
+                            put("name", detail.name)
+                            put("sets", detail.sets)
+                            put("reps", detail.reps)
+                            put("weight", detail.weight)
+                            put("completedSets", detail.completedSets)
+                        })
+                    }
+                })
             })
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -191,7 +227,14 @@ fun TrainingScreen(modifier: Modifier = Modifier, language: String = "nl") {
     fun completeWorkout() {
         val completed = exercises.sumOf { it.completedSets }
         if (completed > 0) {
-            WorkoutStorage.addHistory(context, WorkoutHistory(System.currentTimeMillis(), exercises.size, completed))
+            val completedExercises = exercises.filter { it.completedSets > 0 }
+            val details = completedExercises.map {
+                WorkoutExerciseResult(it.name, it.sets, it.reps, it.weight, it.completedSets)
+            }
+            WorkoutStorage.addHistory(
+                context,
+                WorkoutHistory(System.currentTimeMillis(), completedExercises.size, completed, details)
+            )
             history = WorkoutStorage.loadHistory(context)
         }
         exercises = exercises.map { it.copy(completedSets = 0) }
@@ -369,6 +412,13 @@ private fun HistoryCard(entry: WorkoutHistory, language: String) {
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
                 Text(date, color = FitText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                 Text(if (isEnglish) "${entry.exerciseCount} exercises · ${entry.completedSets} sets completed" else "${entry.exerciseCount} oefeningen · ${entry.completedSets} sets afgerond", color = FitMuted, fontSize = 11.sp)
+                entry.details.forEach { detail ->
+                    Text(
+                        "• ${detail.name}: ${detail.completedSets} × ${detail.reps} · ${if (detail.weight > 0) "${detail.weight} kg" else if (isEnglish) "Bodyweight" else "Eigen gewicht"}",
+                        color = FitCyan,
+                        fontSize = 11.sp
+                    )
+                }
             }
         }
     }
