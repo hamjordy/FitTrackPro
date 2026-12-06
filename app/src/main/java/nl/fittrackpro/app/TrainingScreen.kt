@@ -165,7 +165,8 @@ private object WorkoutStorage {
 }
 
 @Composable
-fun TrainingScreen(modifier: Modifier = Modifier) {
+fun TrainingScreen(modifier: Modifier = Modifier, language: String = "nl") {
+    val isEnglish = language == "en"
     val context = LocalContext.current
     var active by remember { mutableStateOf(WorkoutStorage.loadActive(context)) }
     var showAdd by remember { mutableStateOf(false) }
@@ -201,25 +202,25 @@ fun TrainingScreen(modifier: Modifier = Modifier) {
 
     Column(modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(24.dp))
-        Text("TRAINING", color = FitLime, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-        Text("Jouw workout", color = FitText, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-        Text("Je training wordt automatisch op dit toestel bewaard.", color = FitMuted, fontSize = 13.sp)
+        Text(if (isEnglish) "TRAINING" else "TRAINING", color = FitLime, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+        Text(if (isEnglish) "Your workout" else "Jouw workout", color = FitText, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+        Text(if (isEnglish) "Your workout is automatically saved on this device." else "Je training wordt automatisch op dit toestel bewaard.", color = FitMuted, fontSize = 13.sp)
         Spacer(Modifier.height(18.dp))
 
         Card(colors = CardDefaults.cardColors(containerColor = FitSurface), shape = RoundedCornerShape(22.dp)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(if (active) "WORKOUT BEZIG" else "KLAAR OM TE STARTEN", color = FitCyan, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-                        Text(if (active) "Blijf sterk. Set voor set." else "Krachttraining", color = FitText, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                        Text(if (active) if (isEnglish) "WORKOUT IN PROGRESS" else "WORKOUT BEZIG" else if (isEnglish) "READY TO START" else "KLAAR OM TE STARTEN", color = FitCyan, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+                        Text(if (active) if (isEnglish) "Stay strong. Set by set." else "Blijf sterk. Set voor set." else if (isEnglish) "Strength training" else "Krachttraining", color = FitText, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                     }
                     Box(Modifier.size(46.dp).background(FitSurfaceAlt, CircleShape), contentAlignment = Alignment.Center) {
                         Icon(Icons.Default.FitnessCenter, contentDescription = null, tint = FitLime)
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SummaryPill("${exercises.size} oefeningen")
-                    SummaryPill("${exercises.sumOf { it.sets }} sets")
+                    SummaryPill(if (isEnglish) "${exercises.size} exercises" else "${exercises.size} oefeningen")
+                    SummaryPill("${exercises.sumOf { it.sets }} ${if (isEnglish) "sets" else "sets"}")
                 }
                 Button(
                     onClick = { active = !active },
@@ -227,11 +228,11 @@ fun TrainingScreen(modifier: Modifier = Modifier) {
                     colors = ButtonDefaults.buttonColors(containerColor = if (active) FitSurfaceAlt else FitLime, contentColor = if (active) FitText else FitBackground),
                     shape = RoundedCornerShape(15.dp)
                 ) {
-                    Text(if (active) "Workout pauzeren" else "Workout hervatten / starten", fontWeight = FontWeight.Bold)
+                    Text(if (active) if (isEnglish) "Pause workout" else "Workout pauzeren" else if (isEnglish) "Resume / start workout" else "Workout hervatten / starten", fontWeight = FontWeight.Bold)
                 }
                 if (active) {
                     OutlinedButton(onClick = { completeWorkout() }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Training afronden en opslaan", color = FitCyan)
+                        Text(if (isEnglish) "Finish and save workout" else "Training afronden en opslaan", color = FitCyan)
                     }
                 }
             }
@@ -242,7 +243,7 @@ fun TrainingScreen(modifier: Modifier = Modifier) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Timer, contentDescription = null, tint = FitCyan)
-                    Text(" RUSTTIMER", color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                    Text(if (isEnglish) " REST TIMER" else " RUSTTIMER", color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
                     Spacer(Modifier.weight(1f))
                     Text(String.format(Locale.getDefault(), "%02d:%02d", restSeconds / 60, restSeconds % 60), color = FitLime, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 }
@@ -265,10 +266,10 @@ fun TrainingScreen(modifier: Modifier = Modifier) {
 
         Spacer(Modifier.height(16.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("OEFENINGEN", color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, modifier = Modifier.weight(1f))
+            Text(if (isEnglish) "EXERCISES" else "OEFENINGEN", color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, modifier = Modifier.weight(1f))
             TextButton(onClick = { showAdd = true }) {
                 Icon(Icons.Default.Add, contentDescription = null, tint = FitLime)
-                Text("Toevoegen", color = FitLime)
+                Text(if (isEnglish) "Add" else "Toevoegen", color = FitLime)
             }
         }
 
@@ -281,6 +282,7 @@ fun TrainingScreen(modifier: Modifier = Modifier) {
                 ExerciseCard(
                     exercise = exercise,
                     enabled = active,
+                    language = language,
                     onCompleteSet = {
                         exercises = exercises.map {
                             if (it.id == exercise.id) it.copy(completedSets = (it.completedSets + 1).coerceAtMost(it.sets)) else it
@@ -300,32 +302,33 @@ fun TrainingScreen(modifier: Modifier = Modifier) {
                 )
             }
             if (exercises.isEmpty()) {
-                item { Text("Voeg je eerste oefening toe om je workout op te bouwen.", color = FitMuted, modifier = Modifier.padding(vertical = 24.dp)) }
+                item { Text(if (isEnglish) "Add your first exercise to build your workout." else "Voeg je eerste oefening toe om je workout op te bouwen.", color = FitMuted, modifier = Modifier.padding(vertical = 24.dp)) }
             }
             item {
-                Text("TRAININGSGESCHIEDENIS", color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Text(if (isEnglish) "WORKOUT HISTORY" else "TRAININGSGESCHIEDENIS", color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
             }
             if (history.isEmpty()) {
-                item { Text("Je afgeronde trainingen verschijnen hier.", color = FitMuted, fontSize = 12.sp) }
+                item { Text(if (isEnglish) "Your completed workouts will appear here." else "Je afgeronde trainingen verschijnen hier.", color = FitMuted, fontSize = 12.sp) }
             } else {
                 items(history.take(5), key = { it.date }) { entry ->
-                    HistoryCard(entry)
+                    HistoryCard(entry, language)
                 }
             }
             item {
                 Spacer(Modifier.height(4.dp))
-                Text("PERSOONLIJKE RECORDS", color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Text(if (isEnglish) "PERSONAL RECORDS" else "PERSOONLIJKE RECORDS", color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
             }
             if (records.isEmpty()) {
-                item { Text("Je records verschijnen zodra je gewichten registreert.", color = FitMuted, fontSize = 12.sp) }
+                item { Text(if (isEnglish) "Your records will appear when you log weights." else "Je records verschijnen zodra je gewichten registreert.", color = FitMuted, fontSize = 12.sp) }
             } else {
-                items(records, key = { it.exercise }) { record -> RecordCard(record) }
+                items(records, key = { it.exercise }) { record -> RecordCard(record, language) }
             }
         }
     }
 
     if (showAdd) {
         AddExerciseDialog(
+            language = language,
             onDismiss = { showAdd = false },
             onAdd = { name, target ->
                 exercises = exercises + WorkoutExercise(nextId, name, target)
@@ -337,13 +340,14 @@ fun TrainingScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun RecordCard(record: PersonalRecord) {
+private fun RecordCard(record: PersonalRecord, language: String) {
+    val isEnglish = language == "en"
     Card(colors = CardDefaults.cardColors(containerColor = FitSurface), shape = RoundedCornerShape(15.dp)) {
         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = FitLime)
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
                 Text(record.exercise, color = FitText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                Text("Hoogste geregistreerde gewicht", color = FitMuted, fontSize = 11.sp)
+                Text(if (isEnglish) "Highest recorded weight" else "Hoogste geregistreerde gewicht", color = FitMuted, fontSize = 11.sp)
             }
             Text("${record.maxWeight} kg", color = FitLime, fontWeight = FontWeight.Bold, fontSize = 17.sp)
         }
@@ -351,7 +355,8 @@ private fun RecordCard(record: PersonalRecord) {
 }
 
 @Composable
-private fun HistoryCard(entry: WorkoutHistory) {
+private fun HistoryCard(entry: WorkoutHistory, language: String) {
+    val isEnglish = language == "en"
     val date = remember(entry.date) {
         SimpleDateFormat("dd MMM yyyy · HH:mm", Locale.getDefault()).format(Date(entry.date))
     }
@@ -360,7 +365,7 @@ private fun HistoryCard(entry: WorkoutHistory) {
             Icon(Icons.Default.CheckCircle, contentDescription = null, tint = FitLime)
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
                 Text(date, color = FitText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                Text("${entry.exerciseCount} oefeningen · ${entry.completedSets} sets afgerond", color = FitMuted, fontSize = 11.sp)
+                Text(if (isEnglish) "${entry.exerciseCount} exercises · ${entry.completedSets} sets completed" else "${entry.exerciseCount} oefeningen · ${entry.completedSets} sets afgerond", color = FitMuted, fontSize = 11.sp)
             }
         }
     }
@@ -377,6 +382,7 @@ private fun SummaryPill(text: String) {
 private fun ExerciseCard(
     exercise: WorkoutExercise,
     enabled: Boolean,
+    language: String,
     onCompleteSet: () -> Unit,
     onAddWeight: () -> Unit,
     onRemoveWeight: () -> Unit
@@ -392,14 +398,14 @@ private fun ExerciseCard(
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("${exercise.sets} sets × ${exercise.reps} herhalingen", color = FitMuted, fontSize = 12.sp)
-                    Text(if (exercise.weight == 0) "Eigen lichaamsgewicht" else "${exercise.weight} kg", color = FitText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text(if (language == "en") "${exercise.sets} sets × ${exercise.reps} reps" else "${exercise.sets} sets × ${exercise.reps} herhalingen", color = FitMuted, fontSize = 12.sp)
+                    Text(if (exercise.weight == 0) if (language == "en") "Bodyweight" else "Eigen lichaamsgewicht" else "${exercise.weight} kg", color = FitText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
                 IconButton(onClick = onRemoveWeight, enabled = enabled && exercise.weight > 0) {
-                    Icon(Icons.Default.Remove, contentDescription = "Gewicht verlagen", tint = FitMuted)
+                    Icon(Icons.Default.Remove, contentDescription = if (language == "en") "Decrease weight" else "Gewicht verlagen", tint = FitMuted)
                 }
                 IconButton(onClick = onAddWeight, enabled = enabled) {
-                    Icon(Icons.Default.Add, contentDescription = "Gewicht verhogen", tint = FitLime)
+                    Icon(Icons.Default.Add, contentDescription = if (language == "en") "Increase weight" else "Gewicht verhogen", tint = FitLime)
                 }
                 Button(
                     onClick = onCompleteSet,
@@ -424,7 +430,8 @@ private fun ExerciseCard(
 }
 
 @Composable
-private fun AddExerciseDialog(onDismiss: () -> Unit, onAdd: (String, String) -> Unit) {
+private fun AddExerciseDialog(language: String, onDismiss: () -> Unit, onAdd: (String, String) -> Unit) {
+    val isEnglish = language == "en"
     val choices = listOf("Squat", "Deadlift", "Bench press", "Shoulder press", "Lat pulldown", "Lunges", "Bicep curl", "Plank")
     var selected by remember { mutableStateOf(choices.first()) }
     var expanded by remember { mutableStateOf(false) }
@@ -432,10 +439,10 @@ private fun AddExerciseDialog(onDismiss: () -> Unit, onAdd: (String, String) -> 
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = FitSurface,
-        title = { Text("Oefening toevoegen", color = FitText, fontWeight = FontWeight.Bold) },
+        title = { Text(if (isEnglish) "Add exercise" else "Oefening toevoegen", color = FitText, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Kies een oefening voor je trainingsschema.", color = FitMuted, fontSize = 13.sp)
+                Text(if (isEnglish) "Choose an exercise for your workout plan." else "Kies een oefening voor je trainingsschema.", color = FitMuted, fontSize = 13.sp)
                 Box {
                     OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
                         Text(selected, color = FitText)
@@ -450,9 +457,9 @@ private fun AddExerciseDialog(onDismiss: () -> Unit, onAdd: (String, String) -> 
         },
         confirmButton = {
             TextButton(onClick = { onAdd(selected, "Krachttraining") }) {
-                Text("Toevoegen", color = FitLime, fontWeight = FontWeight.Bold)
+                Text(if (isEnglish) "Add" else "Toevoegen", color = FitLime, fontWeight = FontWeight.Bold)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuleren", color = FitMuted) } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(if (isEnglish) "Cancel" else "Annuleren", color = FitMuted) } }
     )
 }
