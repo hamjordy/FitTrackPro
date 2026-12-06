@@ -64,6 +64,7 @@ private object WorkoutStorage {
     private const val RECORDS = "personal_records"
     private const val REST_SECONDS = "rest_seconds"
     private const val REST_ACTIVE = "rest_active"
+    private const val REST_DEADLINE = "rest_deadline_millis"
 
     fun loadExercises(context: Context): List<WorkoutExercise> {
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(EXERCISES, null)
@@ -111,16 +112,32 @@ private object WorkoutStorage {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(ACTIVE, active).apply()
     }
 
-    fun loadRestSeconds(context: Context): Int =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(REST_SECONDS, 90).coerceIn(0, 3600)
+    fun loadRestSeconds(context: Context): Int {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val savedSeconds = prefs.getInt(REST_SECONDS, 90).coerceIn(0, 3600)
+        val running = prefs.getBoolean(REST_ACTIVE, false)
+        val deadline = prefs.getLong(REST_DEADLINE, 0L)
+        if (running && deadline > 0L) {
+            return (((deadline - System.currentTimeMillis()).coerceAtLeast(0L)) / 1000L)
+                .toInt().coerceIn(0, 3600)
+        }
+        return savedSeconds
+    }
 
-    fun loadRestActive(context: Context): Boolean =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(REST_ACTIVE, false)
+    fun loadRestActive(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val running = prefs.getBoolean(REST_ACTIVE, false)
+        val deadline = prefs.getLong(REST_DEADLINE, 0L)
+        return running && (deadline <= 0L || deadline > System.currentTimeMillis())
+    }
 
     fun saveRestTimer(context: Context, seconds: Int, running: Boolean) {
+        val safeSeconds = seconds.coerceIn(0, 3600)
+        val isRunning = running && safeSeconds > 0
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putInt(REST_SECONDS, seconds.coerceIn(0, 3600))
-            .putBoolean(REST_ACTIVE, running && seconds > 0)
+            .putInt(REST_SECONDS, safeSeconds)
+            .putBoolean(REST_ACTIVE, isRunning)
+            .putLong(REST_DEADLINE, if (isRunning) System.currentTimeMillis() + safeSeconds * 1000L else 0L)
             .apply()
     }
 
