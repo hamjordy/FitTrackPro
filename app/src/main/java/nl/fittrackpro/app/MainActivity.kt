@@ -766,7 +766,7 @@ private fun ProgressScreen(modifier: Modifier = Modifier, language: String = "nl
     }
     val dailyLabels = (0..6).map { day ->
         val date = (calendar.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, day) }
-        SimpleDateFormat("EE", Locale.getDefault()).format(date.time).replaceFirstChar { it.uppercase(Locale.getDefault()) }
+        SimpleDateFormat("EE", if (isEnglish) Locale.ENGLISH else Locale.getDefault()).format(date.time).replaceFirstChar { it.uppercase(Locale.getDefault()) }
     }
     val maxOutdoorMinutes = (dailyOutdoorMinutes.maxOrNull() ?: 0).coerceAtLeast(1)
     val goalProgress = (outdoorMinutes.toFloat() / weeklyGoal).coerceIn(0f, 1f)
