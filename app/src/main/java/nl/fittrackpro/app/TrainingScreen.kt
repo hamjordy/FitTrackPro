@@ -62,6 +62,8 @@ private object WorkoutStorage {
     private const val ACTIVE = "workout_active"
     private const val HISTORY = "workout_history"
     private const val RECORDS = "personal_records"
+    private const val REST_SECONDS = "rest_seconds"
+    private const val REST_ACTIVE = "rest_active"
 
     fun loadExercises(context: Context): List<WorkoutExercise> {
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(EXERCISES, null)
@@ -107,6 +109,19 @@ private object WorkoutStorage {
 
     fun saveActive(context: Context, active: Boolean) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(ACTIVE, active).apply()
+    }
+
+    fun loadRestSeconds(context: Context): Int =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(REST_SECONDS, 90).coerceIn(0, 3600)
+
+    fun loadRestActive(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(REST_ACTIVE, false)
+
+    fun saveRestTimer(context: Context, seconds: Int, running: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putInt(REST_SECONDS, seconds.coerceIn(0, 3600))
+            .putBoolean(REST_ACTIVE, running && seconds > 0)
+            .apply()
     }
 
     fun loadHistory(context: Context): List<WorkoutHistory> {
@@ -210,11 +225,14 @@ fun TrainingScreen(modifier: Modifier = Modifier, language: String = "nl") {
     var exercises by remember { mutableStateOf(WorkoutStorage.loadExercises(context)) }
     var history by remember { mutableStateOf(WorkoutStorage.loadHistory(context)) }
     var records by remember { mutableStateOf(WorkoutStorage.loadRecords(context)) }
-    var restSeconds by remember { mutableIntStateOf(90) }
-    var restActive by remember { mutableStateOf(false) }
+    var restSeconds by remember { mutableIntStateOf(WorkoutStorage.loadRestSeconds(context)) }
+    var restActive by remember { mutableStateOf(WorkoutStorage.loadRestActive(context)) }
 
     LaunchedEffect(exercises) { WorkoutStorage.saveExercises(context, exercises) }
     LaunchedEffect(active) { WorkoutStorage.saveActive(context, active) }
+    LaunchedEffect(restActive, restSeconds) {
+        WorkoutStorage.saveRestTimer(context, restSeconds, restActive)
+    }
     LaunchedEffect(restActive, restSeconds) {
         if (restActive && restSeconds > 0) {
             delay(1_000)
