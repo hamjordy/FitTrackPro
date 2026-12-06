@@ -391,7 +391,7 @@ private fun ActivityScreen(modifier: Modifier = Modifier, language: String = "nl
     fun tr(dutch: String, english: String) = if (isEnglish) english else dutch
     val context = LocalContext.current
     val servicePrefs = remember { context.getSharedPreferences("fittrack_activity_service", Context.MODE_PRIVATE) }
-    var activityType by remember { mutableStateOf(servicePrefs.getString("background_activity_type", tr("Wandelen", "Walking")) ?: tr("Wandelen", "Walking")) }
+    var activityType by remember { mutableStateOf(servicePrefs.getString("background_activity_type", "Wandelen") ?: "Wandelen") }
     var isTracking by remember { mutableStateOf(servicePrefs.getBoolean("background_tracking_active", false)) }
     var isPaused by remember { mutableStateOf(servicePrefs.getBoolean("background_tracking_paused", false)) }
     var hasLocationPermission by remember {
@@ -444,7 +444,7 @@ private fun ActivityScreen(modifier: Modifier = Modifier, language: String = "nl
                 isPaused = false
                 status = tr("Tracking is beëindigd. Je kunt de opgeslagen route bekijken.", "Tracking has ended. You can view the saved route.")
             } else {
-                status = if (isPaused) tr("Activiteit gepauzeerd", "Activity paused") else if (routePoints.isNotEmpty()) tr(tr("GPS actief · ${routePoints.size} routepunten", "GPS active · ${routePoints.size} route points"), "GPS active · ${routePoints.size} route points") else tr("GPS zoekt satellieten…", "GPS searching for satellites…")
+                status = if (isPaused) tr("Activiteit gepauzeerd", "Activity paused") else if (routePoints.isNotEmpty()) tr("GPS actief · ${routePoints.size} routepunten", "GPS active · ${routePoints.size} route points") else tr("GPS zoekt satellieten…", "GPS searching for satellites…")
             }
             kotlinx.coroutines.delay(1000)
         }
@@ -488,7 +488,7 @@ private fun ActivityScreen(modifier: Modifier = Modifier, language: String = "nl
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Text(tr("KIES JE ACTIVITEIT", "CHOOSE YOUR ACTIVITY"), color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(tr("Wandelen", "Walking"), tr("Hardlopen", "Running"), tr("Fietsen", "Cycling")).forEach { type ->
+                        listOf("Wandelen", "Hardlopen", "Fietsen").forEach { type ->
                             FilterChip(
                                 selected = activityType == type,
                                 onClick = { if (!isTracking) activityType = type },
@@ -517,12 +517,12 @@ private fun ActivityScreen(modifier: Modifier = Modifier, language: String = "nl
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column {
                             Text(tr("HUIDIGE SNELHEID", "CURRENT SPEED"), color = FitMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            Text(String.format(Locale.getDefault(), "%.1f km/u", currentSpeedKmh), color = FitCyan, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Text(String.format(Locale.getDefault(), if (isEnglish) "%.1f km/h" else "%.1f km/u", currentSpeedKmh), color = FitCyan, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             Text(tr("GEMIDDELDE", "AVERAGE"), color = FitMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             val average = if (elapsedSeconds > 0) distanceKm / (elapsedSeconds / 3600f) else 0f
-                            Text(String.format(Locale.getDefault(), "%.1f km/u", average), color = FitCyan, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Text(String.format(Locale.getDefault(), if (isEnglish) "%.1f km/h" else "%.1f km/u", average), color = FitCyan, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                     Text(status, color = FitMuted, fontSize = 11.sp)
