@@ -326,14 +326,14 @@ fun TrainingScreen(modifier: Modifier = Modifier, language: String = "nl") {
                     Text(String.format(Locale.getDefault(), "%02d:%02d", restSeconds / 60, restSeconds % 60), color = FitLime, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 }
                 LinearProgressIndicator(
-                    progress = { restSeconds / 90f },
+                    progress = { (restSeconds / 90f).coerceIn(0f, 1f) },
                     modifier = Modifier.fillMaxWidth().height(5.dp),
                     color = FitCyan,
                     trackColor = FitSurfaceAlt
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedButton(onClick = { restSeconds = 90; restActive = false }) { Text("90 sec", color = FitText) }
-                    OutlinedButton(onClick = { restSeconds += 15 }) { Text("+15 sec", color = FitText) }
+                    OutlinedButton(onClick = { restSeconds = (restSeconds + 15).coerceAtMost(3600) }) { Text("+15 sec", color = FitText) }
                     Button(
                         onClick = { if (restActive) restActive = false else restActive = true },
                         colors = ButtonDefaults.buttonColors(containerColor = FitLime, contentColor = FitBackground)
