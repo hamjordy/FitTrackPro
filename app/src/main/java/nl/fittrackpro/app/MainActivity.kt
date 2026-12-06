@@ -88,7 +88,7 @@ private fun FitTrackApp() {
         }
     ) { padding ->
         when (selected) {
-            0 -> HomeScreen(Modifier.padding(padding)) { selected = 2 }
+            0 -> HomeScreen(Modifier.padding(padding), language) { selected = 2 }
             1 -> TrainingScreen(Modifier.padding(padding))
             2 -> ActivityScreen(Modifier.padding(padding))
             3 -> ProgressScreen(Modifier.padding(padding))
@@ -101,7 +101,8 @@ private fun FitTrackApp() {
 }
 
 @Composable
-private fun HomeScreen(modifier: Modifier = Modifier, onStartActivity: () -> Unit = {}) {
+private fun HomeScreen(modifier: Modifier = Modifier, language: String = "nl", onStartActivity: () -> Unit = {}) {
+    val isEnglish = language == "en"
     val context = LocalContext.current
     val activityStats = remember {
         val raw = context.getSharedPreferences("fittrack_activity", Context.MODE_PRIVATE)
@@ -152,12 +153,12 @@ private fun HomeScreen(modifier: Modifier = Modifier, onStartActivity: () -> Uni
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text("FITTRACK", color = FitLime, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                    Text("Jouw dag. Jouw tempo.", color = FitText, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                    Text(if (isEnglish) "Your day. Your pace." else "Jouw dag. Jouw tempo.", color = FitText, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 }
                 Box(
                     modifier = Modifier.size(44.dp).background(FitSurfaceAlt, CircleShape),
                     contentAlignment = Alignment.Center
-                ) { Icon(Icons.Default.Person, contentDescription = "Profiel", tint = FitLime) }
+                ) { Icon(Icons.Default.Person, contentDescription = if (isEnglish) "Profile" else "Profiel", tint = FitLime) }
             }
         }
         item {
@@ -169,14 +170,14 @@ private fun HomeScreen(modifier: Modifier = Modifier, onStartActivity: () -> Uni
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("WEEKDOEL", color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                            Text("Elke stap telt", color = FitText, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+                            Text(if (isEnglish) "WEEKLY GOAL" else "WEEKDOEL", color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                            Text(if (isEnglish) "Every step counts" else "Elke stap telt", color = FitText, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
                         }
                         Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = FitLime, modifier = Modifier.size(30.dp))
                     }
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(weeklyMinutes.toString(), color = FitLime, fontSize = 42.sp, fontWeight = FontWeight.Bold)
-                        Text(" / 150 min", color = FitMuted, fontSize = 14.sp, modifier = Modifier.padding(start = 7.dp, bottom = 8.dp))
+                        Text(if (isEnglish) " / 150 min" else " / 150 min", color = FitMuted, fontSize = 14.sp, modifier = Modifier.padding(start = 7.dp, bottom = 8.dp))
                     }
                     LinearProgressIndicator(
                         progress = { weeklyProgress },
@@ -184,19 +185,19 @@ private fun HomeScreen(modifier: Modifier = Modifier, onStartActivity: () -> Uni
                         color = FitLime,
                         trackColor = FitSurfaceAlt
                     )
-                    Text(if (weeklyMinutes >= 150) "Weekdoel behaald! Goed bezig." else "Je hebt nog ${150 - weeklyMinutes} minuten nodig voor je weekdoel.", color = FitMuted, fontSize = 12.sp)
+                    Text(if (weeklyMinutes >= 150) if (isEnglish) "Weekly goal reached! Great work." else "Weekdoel behaald! Goed bezig." else if (isEnglish) "You need ${150 - weeklyMinutes} more minutes to reach your weekly goal." else "Je hebt nog ${150 - weeklyMinutes} minuten nodig voor je weekdoel.", color = FitMuted, fontSize = 12.sp)
                 }
             }
         }
         item {
-            Text("JOUW OVERZICHT", color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            Text(if (isEnglish) "YOUR OVERVIEW" else "JOUW OVERZICHT", color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                MetricCard("Trainingen", (activityStats.first + workoutCount).toString(), "deze week", Icons.Default.FitnessCenter, Modifier.weight(1f))
-                MetricCard("Afstand", String.format(Locale.getDefault(), "%.1f", activityStats.second / 1000.0), "kilometer deze week", Icons.Default.Route, Modifier.weight(1f))
+                MetricCard(if (isEnglish) "Workouts" else "Trainingen", (activityStats.first + workoutCount).toString(), if (isEnglish) "this week" else "deze week", Icons.Default.FitnessCenter, Modifier.weight(1f))
+                MetricCard(if (isEnglish) "Distance" else "Afstand", String.format(Locale.getDefault(), "%.1f", activityStats.second / 1000.0), if (isEnglish) "kilometres this week" else "kilometer deze week", Icons.Default.Route, Modifier.weight(1f))
             }
         }
         item {
-            Text("SNEL STARTEN", color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            Text(if (isEnglish) "QUICK START" else "SNEL STARTEN", color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
             Card(
                 colors = CardDefaults.cardColors(containerColor = FitSurface),
                 shape = RoundedCornerShape(20.dp),
@@ -207,8 +208,8 @@ private fun HomeScreen(modifier: Modifier = Modifier, onStartActivity: () -> Uni
                         Icon(Icons.Default.PlayArrow, contentDescription = null, tint = FitLime)
                     }
                     Column(Modifier.weight(1f).padding(start = 13.dp)) {
-                        Text("Start een activiteit", color = FitText, fontWeight = FontWeight.SemiBold)
-                        Text("Wandelen, hardlopen of fietsen", color = FitMuted, fontSize = 12.sp)
+                        Text(if (isEnglish) "Start an activity" else "Start een activiteit", color = FitText, fontWeight = FontWeight.SemiBold)
+                        Text(if (isEnglish) "Walk, run or cycle" else "Wandelen, hardlopen of fietsen", color = FitMuted, fontSize = 12.sp)
                     }
                     Icon(Icons.Default.ChevronRight, contentDescription = null, tint = FitMuted)
                 }
