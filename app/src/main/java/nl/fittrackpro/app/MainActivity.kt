@@ -90,7 +90,7 @@ private fun FitTrackApp() {
         when (selected) {
             0 -> HomeScreen(Modifier.padding(padding), language) { selected = 2 }
             1 -> TrainingScreen(Modifier.padding(padding), language)
-            2 -> ActivityScreen(Modifier.padding(padding))
+            2 -> ActivityScreen(Modifier.padding(padding), language)
             3 -> ProgressScreen(Modifier.padding(padding))
             else -> ProfileScreen(Modifier.padding(padding), language) { newLanguage ->
                 language = newLanguage
@@ -386,10 +386,12 @@ private fun PlaceholderScreen(title: String, description: String, icon: ImageVec
 
 
 @Composable
-private fun ActivityScreen(modifier: Modifier = Modifier) {
+private fun ActivityScreen(modifier: Modifier = Modifier, language: String = "nl") {
+    val isEnglish = language == "en"
+    fun tr(dutch: String, english: String) = if (isEnglish) english else dutch
     val context = LocalContext.current
     val servicePrefs = remember { context.getSharedPreferences("fittrack_activity_service", Context.MODE_PRIVATE) }
-    var activityType by remember { mutableStateOf(servicePrefs.getString("background_activity_type", "Wandelen") ?: "Wandelen") }
+    var activityType by remember { mutableStateOf(servicePrefs.getString("background_activity_type", tr("Wandelen", "Walking")) ?: tr("Wandelen", "Walking")) }
     var isTracking by remember { mutableStateOf(servicePrefs.getBoolean("background_tracking_active", false)) }
     var isPaused by remember { mutableStateOf(servicePrefs.getBoolean("background_tracking_paused", false)) }
     var hasLocationPermission by remember {
@@ -402,7 +404,7 @@ private fun ActivityScreen(modifier: Modifier = Modifier) {
     var elapsedSeconds by remember { mutableIntStateOf(servicePrefs.getLong("background_elapsed_seconds", 0L).toInt()) }
     var currentSpeedKmh by remember { mutableFloatStateOf(0f) }
     var lastLocation by remember { mutableStateOf<Location?>(null) }
-    var status by remember { mutableStateOf("Klaar om te starten") }
+    var status by remember { mutableStateOf(tr("Klaar om te starten", "Ready to start")) }
     var routePoints by remember { mutableStateOf(mutableListOf<Location>()) }
     var historyVersion by remember { mutableIntStateOf(0) }
     var selectedActivity by remember { mutableStateOf<org.json.JSONObject?>(null) }
@@ -412,7 +414,7 @@ private fun ActivityScreen(modifier: Modifier = Modifier) {
     ) { grants ->
         hasLocationPermission = grants[android.Manifest.permission.ACCESS_FINE_LOCATION] == true ||
             grants[android.Manifest.permission.ACCESS_COARSE_LOCATION] == true
-        if (!hasLocationPermission) status = "Locatietoestemming is nodig voor GPS-registratie."
+        if (!hasLocationPermission) status = tr("Locatietoestemming is nodig voor GPS-registratie.", "Location permission is required for GPS tracking.")
     }
 
     LaunchedEffect(isTracking) {
@@ -440,9 +442,9 @@ private fun ActivityScreen(modifier: Modifier = Modifier) {
             if (!active) {
                 isTracking = false
                 isPaused = false
-                status = "Tracking is beëindigd. Je kunt de opgeslagen route bekijken."
+                status = tr("Tracking is beëindigd. Je kunt de opgeslagen route bekijken.", "Tracking has ended. You can view the saved route.")
             } else {
-                status = if (isPaused) "Activiteit gepauzeerd" else if (routePoints.isNotEmpty()) "GPS actief · ${routePoints.size} routepunten" else "GPS zoekt satellieten…"
+                status = if (isPaused) tr("Activiteit gepauzeerd", "Activity paused") else if (routePoints.isNotEmpty()) tr(tr("GPS actief · ${routePoints.size} routepunten", "GPS active · ${routePoints.size} route points"), "GPS active · ${routePoints.size} route points") else tr("GPS zoekt satellieten…", "GPS searching for satellites…")
             }
             kotlinx.coroutines.delay(1000)
         }
@@ -477,20 +479,20 @@ private fun ActivityScreen(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Text("BUITENACTIVITEITEN", color = FitLime, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
-            Text("Activiteit", color = FitText, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            Text("GPS-registratie blijft actief wanneer je andere apps gebruikt.", color = FitMuted, fontSize = 13.sp)
+            Text(tr("BUITENACTIVITEITEN", "OUTDOOR ACTIVITIES"), color = FitLime, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+            Text(tr("Activiteit", "Activity"), color = FitText, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            Text(tr("GPS-registratie blijft actief wanneer je andere apps gebruikt.", "GPS tracking continues while you use other apps."), color = FitMuted, fontSize = 13.sp)
         }
         item {
             Card(colors = CardDefaults.cardColors(containerColor = FitSurface), shape = RoundedCornerShape(22.dp)) {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text("KIES JE ACTIVITEIT", color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                    Text(tr("KIES JE ACTIVITEIT", "CHOOSE YOUR ACTIVITY"), color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("Wandelen", "Hardlopen", "Fietsen").forEach { type ->
+                        listOf(tr("Wandelen", "Walking"), tr("Hardlopen", "Running"), tr("Fietsen", "Cycling")).forEach { type ->
                             FilterChip(
                                 selected = activityType == type,
                                 onClick = { if (!isTracking) activityType = type },
-                                label = { Text(type, fontSize = 12.sp) },
+                                label = { Text(if (isEnglish) when (type) { "Wandelen" -> "Walk"; "Hardlopen" -> "Run"; else -> "Cycle" } else type, fontSize = 12.sp) },
                                 enabled = !isTracking,
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = FitLime,
@@ -502,23 +504,23 @@ private fun ActivityScreen(modifier: Modifier = Modifier) {
                     HorizontalDivider(color = FitSurfaceAlt)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column {
-                            Text("AFSTAND", color = FitMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text(tr("AFSTAND", "DISTANCE"), color = FitMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             Text(String.format(Locale.getDefault(), "%.2f", distanceKm), color = FitText, fontSize = 32.sp, fontWeight = FontWeight.Bold)
-                            Text("kilometer", color = FitMuted, fontSize = 11.sp)
+                            Text(tr("kilometer", "kilometres"), color = FitMuted, fontSize = 11.sp)
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Text("DUUR", color = FitMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text(tr("DUUR", "DURATION"), color = FitMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             Text(String.format(Locale.getDefault(), "%02d:%02d", minutes, seconds), color = FitText, fontSize = 32.sp, fontWeight = FontWeight.Bold)
-                            Text("uu:mm:ss".let { if (minutes >= 60) "uur : min" else "min : sec" }, color = FitMuted, fontSize = 11.sp)
+                            Text("uu:mm:ss".let { if (minutes >= 60) tr("uur : min", "hours : min") else tr("min : sec", "min : sec") }, color = FitMuted, fontSize = 11.sp)
                         }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column {
-                            Text("HUIDIGE SNELHEID", color = FitMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text(tr("HUIDIGE SNELHEID", "CURRENT SPEED"), color = FitMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             Text(String.format(Locale.getDefault(), "%.1f km/u", currentSpeedKmh), color = FitCyan, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Text("GEMIDDELDE", color = FitMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text(tr("GEMIDDELDE", "AVERAGE"), color = FitMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             val average = if (elapsedSeconds > 0) distanceKm / (elapsedSeconds / 3600f) else 0f
                             Text(String.format(Locale.getDefault(), "%.1f km/u", average), color = FitCyan, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         }
@@ -529,7 +531,7 @@ private fun ActivityScreen(modifier: Modifier = Modifier) {
                             onClick = {
                                 if (hasLocationPermission) {
                                     distanceMeters = 0f; elapsedSeconds = 0; currentSpeedKmh = 0f; lastLocation = null; routePoints = mutableListOf()
-                                    isPaused = false; isTracking = true; status = "GPS wordt gestart…"
+                                    isPaused = false; isTracking = true; status = tr("GPS wordt gestart…", "Starting GPS…")
                                     val serviceIntent = android.content.Intent(context, ActivityTrackingService::class.java)
                                         .setAction(ActivityTrackingService.ACTION_START)
                                         .putExtra(ActivityTrackingService.EXTRA_TYPE, activityType)
@@ -547,7 +549,7 @@ private fun ActivityScreen(modifier: Modifier = Modifier) {
                             },
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = FitLime, contentColor = FitBackground)
-                        ) { Icon(Icons.Default.PlayArrow, contentDescription = null); Spacer(Modifier.width(6.dp)); Text("Start activiteit", fontWeight = FontWeight.Bold) }
+                        ) { Icon(Icons.Default.PlayArrow, contentDescription = null); Spacer(Modifier.width(6.dp)); Text(tr("Start activiteit", "Start activity"), fontWeight = FontWeight.Bold) }
                     } else {
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             OutlinedButton(
@@ -556,10 +558,10 @@ private fun ActivityScreen(modifier: Modifier = Modifier) {
                                     lastLocation = null
                                     val action = if (isPaused) ActivityTrackingService.ACTION_PAUSE else ActivityTrackingService.ACTION_RESUME
                                     context.startService(android.content.Intent(context, ActivityTrackingService::class.java).setAction(action))
-                                    status = if (isPaused) "Activiteit gepauzeerd" else "GPS hervat…"
+                                    status = if (isPaused) tr("Activiteit gepauzeerd", "Activity paused") else tr("GPS hervat…", "GPS resumed…")
                                 },
                                 modifier = Modifier.weight(1f)
-                            ) { Icon(if (isPaused) Icons.Default.PlayArrow else Icons.Default.Pause, contentDescription = null); Text(if (isPaused) "Hervat" else "Pauze") }
+                            ) { Icon(if (isPaused) Icons.Default.PlayArrow else Icons.Default.Pause, contentDescription = null); Text(if (isPaused) tr("Hervat", "Resume") else tr("Pauze", "Pause")) }
                             Button(
                                 onClick = {
                                     saveActivity()
@@ -567,11 +569,11 @@ private fun ActivityScreen(modifier: Modifier = Modifier) {
                                     isTracking = false
                                     isPaused = false
                                     lastLocation = null
-                                    status = "Activiteit opgeslagen"
+                                    status = tr("Activiteit opgeslagen", "Activity saved")
                                 },
                                 modifier = Modifier.weight(1f),
                                 colors = ButtonDefaults.buttonColors(containerColor = FitLime, contentColor = FitBackground)
-                            ) { Icon(Icons.Default.Stop, contentDescription = null); Text("Stop & bewaar") }
+                            ) { Icon(Icons.Default.Stop, contentDescription = null); Text(tr("Stop & bewaar", "Stop & save")) }
                         }
                     }
                 }
@@ -582,20 +584,20 @@ private fun ActivityScreen(modifier: Modifier = Modifier) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.MyLocation, tint = FitCyan, contentDescription = null)
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text("GPS-registratie", color = FitText, fontWeight = FontWeight.SemiBold)
-                        Text("Locatie wordt alleen gebruikt tijdens een actieve activiteit. Houd deze pagina open tijdens het registreren.", color = FitMuted, fontSize = 11.sp)
+                        Text(tr("GPS-registratie", "GPS tracking"), color = FitText, fontWeight = FontWeight.SemiBold)
+                        Text(tr("Locatie wordt alleen gebruikt tijdens een actieve activiteit. Houd deze pagina open tijdens het registreren.", "Location is only used during an active activity. Keep this screen open while recording."), color = FitMuted, fontSize = 11.sp)
                     }
                 }
             }
         }
         item {
-            Text("OPGESLAGEN ACTIVITEITEN", color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
+            Text(tr("OPGESLAGEN ACTIVITEITEN", "SAVED ACTIVITIES"), color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
             val history = remember(historyVersion) {
                 val raw = context.getSharedPreferences("fittrack_activity", Context.MODE_PRIVATE).getString("activity_history", "[]") ?: "[]"
                 try { JSONArray(raw) } catch (_: Exception) { JSONArray() }
             }
             if (history.length() == 0) {
-                Text("Je eerste route verschijnt hier nadat je een activiteit opslaat.", color = FitMuted, fontSize = 12.sp)
+                Text(tr("Je eerste route verschijnt hier nadat je een activiteit opslaat.", "Your first route will appear here after you save an activity."), color = FitMuted, fontSize = 12.sp)
             } else {
                 (0 until history.length()).toList().reversed().take(5).forEach { index ->
                     val entry = history.getJSONObject(index)
@@ -606,13 +608,13 @@ private fun ActivityScreen(modifier: Modifier = Modifier) {
                         Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Route, tint = FitLime, contentDescription = null)
                             Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                                Text(entry.optString("type"), color = FitText, fontWeight = FontWeight.SemiBold)
+                                Text(if (isEnglish) when (entry.optString("type")) { "Wandelen" -> "Walking"; "Hardlopen" -> "Running"; "Fietsen" -> "Cycling"; else -> entry.optString("type") } else entry.optString("type"), color = FitText, fontWeight = FontWeight.SemiBold)
                                 Text(SimpleDateFormat("dd MMM · HH:mm", Locale.getDefault()).format(Date(entry.optLong("date"))), color = FitMuted, fontSize = 11.sp)
                                 Text(String.format(Locale.getDefault(), "%02d:%02d min · %.1f km/u gemiddeld", durationSeconds / 60, durationSeconds % 60, averageSpeed), color = FitMuted, fontSize = 10.sp)
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(String.format(Locale.getDefault(), "%.2f km", distanceKm), color = FitLime, fontWeight = FontWeight.Bold)
-                                Text(if (entry.optJSONArray("routePoints")?.length() ?: 0 > 0) "Route bewaard" else "Geen routepunten", color = FitMuted, fontSize = 9.sp)
+                                Text(if (entry.optJSONArray("routePoints")?.length() ?: 0 > 0) tr("Route bewaard", "Route saved") else tr("Geen routepunten", "No route points"), color = FitMuted, fontSize = 9.sp)
                             }
                         }
                     }
@@ -629,14 +631,14 @@ private fun ActivityScreen(modifier: Modifier = Modifier) {
         AlertDialog(
             onDismissRequest = { selectedActivity = null },
             containerColor = FitSurface,
-            title = { Text(entry.optString("type") + " · activiteit", color = FitText) },
+            title = { Text((if (isEnglish) when (entry.optString("type")) { "Wandelen" -> "Walking"; "Hardlopen" -> "Running"; "Fietsen" -> "Cycling"; else -> entry.optString("type") } else entry.optString("type")) + tr(" · activiteit", " · activity"), color = FitText) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(SimpleDateFormat("EEEE dd MMMM yyyy · HH:mm", Locale.getDefault()).format(Date(entry.optLong("date"))), color = FitMuted, fontSize = 12.sp)
-                    Text(String.format(Locale.getDefault(), "Afstand: %.2f km", distanceKmDetail), color = FitLime, fontWeight = FontWeight.Bold)
-                    Text(String.format(Locale.getDefault(), "Duur: %02d:%02d", durationDetail / 60, durationDetail % 60), color = FitText)
-                    Text(String.format(Locale.getDefault(), "Gemiddelde snelheid: %.1f km/u", averageDetail), color = FitCyan)
-                    Text("Opgeslagen GPS-routepunten: " + points.length(), color = FitMuted, fontSize = 12.sp)
+                    Text(String.format(Locale.getDefault(), tr("Afstand: %.2f km", "Distance: %.2f km"), distanceKmDetail), color = FitLime, fontWeight = FontWeight.Bold)
+                    Text(String.format(Locale.getDefault(), tr("Duur: %02d:%02d", "Duration: %02d:%02d"), durationDetail / 60, durationDetail % 60), color = FitText)
+                    Text(String.format(Locale.getDefault(), tr("Gemiddelde snelheid: %.1f km/u", "Average speed: %.1f km/h"), averageDetail), color = FitCyan)
+                    Text(tr("Opgeslagen GPS-routepunten: ", "Saved GPS route points: ") + points.length(), color = FitMuted, fontSize = 12.sp)
                     if (points.length() >= 2) {
                         Canvas(
                             modifier = Modifier.fillMaxWidth()
@@ -680,14 +682,14 @@ private fun ActivityScreen(modifier: Modifier = Modifier) {
                                 drawCircle(FitLime, radius = 6.dp.toPx(), center = end)
                             }
                         }
-                        Text("Schematische routeweergave · geen straatkaart.", color = FitMuted, fontSize = 11.sp)
+                        Text(tr("Schematische routeweergave · geen straatkaart.", "Schematic route preview · not a street map."), color = FitMuted, fontSize = 11.sp)
                     } else {
-                        Text("Geen GPS-routepunten beschikbaar voor deze activiteit.", color = FitMuted, fontSize = 11.sp)
+                        Text(tr("Geen GPS-routepunten beschikbaar voor deze activiteit.", "No GPS route points available for this activity."), color = FitMuted, fontSize = 11.sp)
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { selectedActivity = null }) { Text("Sluiten", color = FitLime) }
+                TextButton(onClick = { selectedActivity = null }) { Text(tr("Sluiten", "Close"), color = FitLime) }
             }
         )
     }
