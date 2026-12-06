@@ -51,12 +51,17 @@ private data class TabItem(val label: String, val icon: ImageVector)
 
 @Composable
 private fun FitTrackApp() {
+    val context = LocalContext.current
+    var language by remember {
+        mutableStateOf(context.getSharedPreferences("fittrack_profile", Context.MODE_PRIVATE).getString("app_language", "nl") ?: "nl")
+    }
+    val isEnglish = language == "en"
     val tabs = listOf(
-        TabItem("Home", Icons.Default.Dashboard),
-        TabItem("Training", Icons.Default.FitnessCenter),
-        TabItem("Activiteit", Icons.Default.DirectionsRun),
-        TabItem("Voortgang", Icons.Default.Insights),
-        TabItem("Profiel", Icons.Default.Person)
+        TabItem(if (isEnglish) "Home" else "Home", Icons.Default.Dashboard),
+        TabItem(if (isEnglish) "Training" else "Training", Icons.Default.FitnessCenter),
+        TabItem(if (isEnglish) "Activity" else "Activiteit", Icons.Default.DirectionsRun),
+        TabItem(if (isEnglish) "Progress" else "Voortgang", Icons.Default.Insights),
+        TabItem(if (isEnglish) "Profile" else "Profiel", Icons.Default.Person)
     )
     var selected by remember { mutableIntStateOf(0) }
 
@@ -87,7 +92,10 @@ private fun FitTrackApp() {
             1 -> TrainingScreen(Modifier.padding(padding))
             2 -> ActivityScreen(Modifier.padding(padding))
             3 -> ProgressScreen(Modifier.padding(padding))
-            else -> ProfileScreen(Modifier.padding(padding))
+            else -> ProfileScreen(Modifier.padding(padding), language) { newLanguage ->
+                language = newLanguage
+                context.getSharedPreferences("fittrack_profile", Context.MODE_PRIVATE).edit().putString("app_language", newLanguage).apply()
+            }
         }
     }
 }
@@ -222,7 +230,8 @@ private fun MetricCard(title: String, value: String, unit: String, icon: ImageVe
 }
 
 @Composable
-private fun ProfileScreen(modifier: Modifier = Modifier) {
+private fun ProfileScreen(modifier: Modifier = Modifier, language: String = "nl", onLanguageChange: (String) -> Unit = {}) {
+    val isEnglish = language == "en"
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("fittrack_profile", Context.MODE_PRIVATE) }
     var name by remember { mutableStateOf(prefs.getString("profile_name", "") ?: "") }
@@ -235,9 +244,9 @@ private fun ProfileScreen(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Text("JOUW ACCOUNT", color = FitLime, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
-            Text("Mijn profiel", color = FitText, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            Text("Stel je persoonlijke gegevens en sportdoelen in.", color = FitMuted, fontSize = 13.sp)
+            Text(if (isEnglish) "YOUR ACCOUNT" else "JOUW ACCOUNT", color = FitLime, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+            Text(if (isEnglish) "My profile" else "Mijn profiel", color = FitText, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            Text(if (isEnglish) "Set your personal details and fitness goals." else "Stel je persoonlijke gegevens en sportdoelen in.", color = FitMuted, fontSize = 13.sp)
         }
         item {
             Card(colors = CardDefaults.cardColors(containerColor = FitSurface), shape = RoundedCornerShape(20.dp)) {
@@ -247,15 +256,15 @@ private fun ProfileScreen(modifier: Modifier = Modifier) {
                             Icon(Icons.Default.Person, contentDescription = null, tint = FitLime, modifier = Modifier.size(26.dp))
                         }
                         Column(Modifier.padding(start = 12.dp)) {
-                            Text(if (name.isBlank()) "Jouw profiel" else name, color = FitText, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                            Text("Persoonlijke gegevens", color = FitMuted, fontSize = 11.sp)
+                            Text(if (name.isBlank()) if (isEnglish) "Your profile" else "Jouw profiel" else name, color = FitText, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                            Text(if (isEnglish) "Personal details" else "Persoonlijke gegevens", color = FitMuted, fontSize = 11.sp)
                         }
                     }
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it; saved = false },
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Naam (optioneel)") },
+                        label = { Text(if (isEnglish) "Name (optional)" else "Naam (optioneel)") },
                         singleLine = true,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = FitText,
@@ -273,10 +282,10 @@ private fun ProfileScreen(modifier: Modifier = Modifier) {
         item {
             Card(colors = CardDefaults.cardColors(containerColor = FitSurface), shape = RoundedCornerShape(20.dp)) {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("WEKELIJKS BEWEEGDOEL", color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                    Text(if (isEnglish) "WEEKLY ACTIVITY GOAL" else "WEKELIJKS BEWEEGDOEL", color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(weeklyGoal.toInt().toString(), color = FitLime, fontSize = 34.sp, fontWeight = FontWeight.Bold)
-                        Text(" minuten per week", color = FitMuted, fontSize = 12.sp, modifier = Modifier.padding(start = 7.dp, bottom = 6.dp))
+                        Text(if (isEnglish) " minutes per week" else " minuten per week", color = FitMuted, fontSize = 12.sp, modifier = Modifier.padding(start = 7.dp, bottom = 6.dp))
                     }
                     Slider(
                         value = weeklyGoal,
@@ -296,13 +305,35 @@ private fun ProfileScreen(modifier: Modifier = Modifier) {
                 }
             }
         }
+
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = FitSurface), shape = RoundedCornerShape(20.dp)) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(if (isEnglish) "APP LANGUAGE" else "APP-TAAL", color = FitMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+                    Text(if (isEnglish) "Choose your language" else "Kies je taal", color = FitText, fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(
+                            onClick = { onLanguageChange("nl") },
+                            colors = ButtonDefaults.buttonColors(containerColor = if (language == "nl") FitLime else FitSurfaceAlt, contentColor = if (language == "nl") FitBackground else FitText),
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Nederlands") }
+                        Button(
+                            onClick = { onLanguageChange("en") },
+                            colors = ButtonDefaults.buttonColors(containerColor = if (language == "en") FitLime else FitSurfaceAlt, contentColor = if (language == "en") FitBackground else FitText),
+                            modifier = Modifier.weight(1f)
+                        ) { Text("English") }
+                    }
+                    Text(if (isEnglish) "The language choice is saved on this device. More app screens will be translated in upcoming updates." else "Je taalkeuze wordt op dit apparaat bewaard. Meer schermen worden in volgende updates vertaald.", color = FitMuted, fontSize = 11.sp)
+                }
+            }
+        }
         item {
             Card(colors = CardDefaults.cardColors(containerColor = FitSurface), shape = RoundedCornerShape(20.dp)) {
                 Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.Top) {
                     Icon(Icons.Default.Lock, tint = FitCyan, contentDescription = null)
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text("Privacy & gegevens", color = FitText, fontWeight = FontWeight.SemiBold)
-                        Text("Je profielinstellingen worden lokaal op dit apparaat opgeslagen. Voor de kernfuncties is geen account nodig.", color = FitMuted, fontSize = 12.sp)
+                        Text(if (isEnglish) "Privacy & data" else "Privacy & gegevens", color = FitText, fontWeight = FontWeight.SemiBold)
+                        Text(if (isEnglish) "Your profile settings are stored locally on this device. No account is needed for core features." else "Je profielinstellingen worden lokaal op dit apparaat opgeslagen. Voor de kernfuncties is geen account nodig.", color = FitMuted, fontSize = 12.sp)
                     }
                 }
             }
@@ -321,10 +352,10 @@ private fun ProfileScreen(modifier: Modifier = Modifier) {
             ) {
                 Icon(Icons.Default.Save, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("Profiel opslaan", fontWeight = FontWeight.Bold)
+                Text(if (isEnglish) "Save profile" else "Profiel opslaan", fontWeight = FontWeight.Bold)
             }
             if (saved) {
-                Text("Je profielinstellingen zijn opgeslagen.", color = FitCyan, fontSize = 12.sp)
+                Text(if (isEnglish) "Your profile settings have been saved." else "Je profielinstellingen zijn opgeslagen.", color = FitCyan, fontSize = 12.sp)
             }
         }
     }
